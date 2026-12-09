@@ -17,6 +17,9 @@ Use a vision-capable model for the intake agent. `analyze_slide(path)` also work
 directly from Python. Run local loader tests with
 `.venv/bin/python -m unittest discover -s tests -v` from `app/agent`.
 
+JPEG inputs (`.jpg` and `.jpeg`, case-insensitive) are also supported. Camera EXIF
+orientation is applied before encoding a `jpeg` image block.
+
 # Layout
 
 The generated application code lives at the agent root directory. At the root, there is a `.gitignore` file, an

@@ -10,7 +10,7 @@ MAX_FILE_BYTES = 50 * 1024 * 1024
 MAX_IMAGES = 50
 MAX_IMAGE_BYTES = 3_750_000
 MAX_EDGE = 1568
-IMAGE_FORMATS = {".png": "PNG"}
+IMAGE_FORMATS = {".png": "PNG", ".jpg": "JPEG", ".jpeg": "JPEG"}
 
 
 def image_block(image: Image.Image, output_format: str = "png") -> dict:
@@ -46,7 +46,8 @@ def load_visuals(file_path: str) -> list[tuple[str, dict]]:
                 if getattr(source, "n_frames", 1) != 1:
                     raise ValueError("Animated images are not supported for this format")
                 source.load()
-                return [("Image 1", image_block(source))]
+                output_format = "jpeg" if expected == "JPEG" else "png"
+                return [("Image 1", image_block(source, output_format))]
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError,
             Image.DecompressionBombWarning) as exc:
         raise ValueError("Invalid, corrupt, or excessively large image") from exc

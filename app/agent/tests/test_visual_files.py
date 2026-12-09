@@ -32,6 +32,19 @@ class VisualFileTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "contents"):
             load_visuals(str(path))
 
+    def test_jpeg_aliases_and_orientation(self):
+        for name in ("photo.jpg", "photo.JPEG"):
+            path = self.root / name
+            image = Image.new("RGB", (30, 20), "blue")
+            exif = Image.Exif()
+            exif[274] = 6
+            image.save(path, format="JPEG", exif=exif)
+            [(_, block)] = load_visuals(str(path))
+            self.assertEqual(block["image"]["format"], "jpeg")
+            with Image.open(BytesIO(block["image"]["source"]["bytes"])) as result:
+                self.assertEqual(result.format, "JPEG")
+                self.assertEqual(result.size, (20, 30))
+
     def test_corrupt_image(self):
         path = self.root / "broken.png"
         path.write_bytes(b"not an image")
