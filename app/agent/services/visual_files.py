@@ -10,12 +10,15 @@ MAX_FILE_BYTES = 50 * 1024 * 1024
 MAX_IMAGES = 50
 MAX_IMAGE_BYTES = 3_750_000
 MAX_EDGE = 1568
-IMAGE_FORMATS = {".png": "PNG", ".jpg": "JPEG", ".jpeg": "JPEG"}
+IMAGE_FORMATS = {".png": "PNG", ".jpg": "JPEG", ".jpeg": "JPEG", ".gif": "GIF"}
+ANIMATED_FORMATS = {"GIF"}
 
 
 def image_block(image: Image.Image, output_format: str = "png") -> dict:
     """Apply orientation, bound dimensions, and encode actual image bytes."""
-    image = ImageOps.exif_transpose(image).convert("RGB")
+    image = ImageOps.exif_transpose(image).convert("RGBA")
+    background = Image.new("RGBA", image.size, "white")
+    image = Image.alpha_composite(background, image).convert("RGB")
     image.thumbnail((MAX_EDGE, MAX_EDGE))
     while True:
         output = BytesIO()
@@ -43,11 +46,19 @@ def load_visuals(file_path: str) -> list[tuple[str, dict]]:
             with Image.open(path) as source:
                 if source.format != expected:
                     raise ValueError("File contents do not match the extension")
-                if getattr(source, "n_frames", 1) != 1:
+                count = getattr(source, "n_frames", 1)
+                if count > MAX_IMAGES:
+                    raise ValueError(f"At most {MAX_IMAGES} frames are supported")
+                if count != 1 and expected not in ANIMATED_FORMATS:
                     raise ValueError("Animated images are not supported for this format")
-                source.load()
                 output_format = "jpeg" if expected == "JPEG" else "png"
-                return [("Image 1", image_block(source, output_format))]
+                results = []
+                for index in range(count):
+                    source.seek(index)
+                    source.load()
+                    label = f"Frame {index + 1}" if count > 1 else "Image 1"
+                    results.append((label, image_block(source, output_format)))
+                return results
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError,
             Image.DecompressionBombWarning) as exc:
         raise ValueError("Invalid, corrupt, or excessively large image") from exc
