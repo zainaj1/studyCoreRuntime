@@ -18,7 +18,8 @@ def invoke(payload):
         raise ValueError("At most 10 files may be supplied per request")
     prompt = payload.get("prompt", "")
     for index, path in enumerate(files, 1):
-        prompt += f"\n\nSource file {index}:\n{analyze_slide(path)}"
+        extracted_content = analyze_slide(path)
+        prompt += f"\n\nSource file {index}:\n{extracted_content.model_dump_json()}"
     orchestrator = create_orchestrator()
 
     result = orchestrator(prompt)

@@ -17,6 +17,14 @@ Use a vision-capable model for the intake agent. `analyze_slide(path)` also work
 directly from Python. Run local loader tests with
 `.venv/bin/python -m unittest discover -s tests -v` from `app/agent`.
 
+Both `process_notes(notes)` and `analyze_slide(path)` return the Pydantic
+`ExtractedContent` model from `models/structured_output.py`, with `concepts`,
+`knowledge_gaps`, and `suggested_visuals`. They request structured output from
+Strands and read `result.structured_output`. Visual results combine all pages or
+frames in order; each concept's `source_ids` identifies its file and page/frame
+(for example, `lecture.pdf#Page 2`). The runtime serializes these objects with
+`model_dump_json()` when passing them into the orchestrator's text prompt.
+
 JPEG inputs (`.jpg` and `.jpeg`, case-insensitive) are also supported. Camera EXIF
 orientation is applied before encoding a `jpeg` image block.
 
