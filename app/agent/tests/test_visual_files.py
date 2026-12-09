@@ -83,6 +83,32 @@ class VisualFileTests(unittest.TestCase):
             self.assertEqual(image.size, (30, 20))
             self.assertEqual(image.format, "PNG")
 
+    def make_pdf(self):
+        path = self.root / "slides.pdf"
+        pages = [Image.new("RGB", (200, 100), color) for color in ("red", "blue")]
+        pages[0].save(path, format="PDF", save_all=True, append_images=pages[1:])
+        return path
+
+    def test_pdf_renders_all_pages_in_order(self):
+        visuals = load_visuals(str(self.make_pdf()))
+        self.assertEqual([label for label, _ in visuals], ["Page 1", "Page 2"])
+        for index, (_, block) in enumerate(visuals):
+            with Image.open(BytesIO(block["image"]["source"]["bytes"])) as image:
+                self.assertEqual(image.size, (400, 200))
+                pixel = image.getpixel((100, 50))
+                self.assertGreater(pixel[0 if index == 0 else 2], 240)
+
+    def test_pdf_page_limit(self):
+        with patch("services.visual_files.MAX_IMAGES", 1):
+            with self.assertRaisesRegex(ValueError, "pages"):
+                load_visuals(str(self.make_pdf()))
+
+    def test_corrupt_pdf(self):
+        path = self.root / "corrupt.pdf"
+        path.write_bytes(b"invalid pdf")
+        with self.assertRaisesRegex(ValueError, "Cannot render PDF"):
+            load_visuals(str(path))
+
     def test_frame_limit_rejects_instead_of_truncating(self):
         path = self.make_animation("animated.gif", "GIF")
         with patch("services.visual_files.MAX_IMAGES", 1):

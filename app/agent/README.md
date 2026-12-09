@@ -27,6 +27,11 @@ composited onto white. Longer animations are rejected rather than truncated.
 WebP inputs use the same PNG normalization and frame-by-frame handling as GIF,
 including static images, transparency, and animations of up to 50 frames.
 
+PDF inputs render each page to PNG with bundled PDFium (`pypdfium2`); scanned
+pages and visual diagrams are included. PDFs must contain 1–50 pages and must not
+require a password. Pages are analyzed separately with ordered page labels.
+Rendering uses up to 144 DPI, bounded by the same 1568-pixel edge limit.
+
 # Layout
 
 The generated application code lives at the agent root directory. At the root, there is a `.gitignore` file, an

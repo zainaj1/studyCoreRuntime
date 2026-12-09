@@ -3,8 +3,10 @@
 from io import BytesIO
 from pathlib import Path
 import warnings
+import math
 
 from PIL import Image, ImageOps, UnidentifiedImageError
+import pypdfium2 as pdfium
 
 MAX_FILE_BYTES = 50 * 1024 * 1024
 MAX_IMAGES = 50
@@ -15,6 +17,33 @@ IMAGE_FORMATS = {
     ".gif": "GIF", ".webp": "WEBP",
 }
 ANIMATED_FORMATS = {"GIF", "WEBP"}
+
+
+def render_pdf(path: Path, label_prefix: str = "Page") -> list[tuple[str, dict]]:
+    """Render complete pages, including scanned text, diagrams, and formulas."""
+    try:
+        with pdfium.PdfDocument(path) as document:
+            count = len(document)
+            if not 0 < count <= MAX_IMAGES:
+                raise ValueError(f"PDF must contain between 1 and {MAX_IMAGES} pages")
+            results = []
+            for index in range(count):
+                page = document[index]
+                try:
+                    width, height = page.get_size()
+                    if not all(math.isfinite(n) and n > 0 for n in (width, height)):
+                        raise ValueError("PDF contains invalid page dimensions")
+                    bitmap = page.render(scale=min(2.0, MAX_EDGE / max(width, height)))
+                    try:
+                        results.append((f"{label_prefix} {index + 1}",
+                                        image_block(bitmap.to_pil())))
+                    finally:
+                        bitmap.close()
+                finally:
+                    page.close()
+            return results
+    except pdfium.PdfiumError as exc:
+        raise ValueError("Cannot render PDF: it may be corrupt or password-protected") from exc
 
 
 def image_block(image: Image.Image, output_format: str = "png") -> dict:
@@ -40,6 +69,8 @@ def load_visuals(file_path: str) -> list[tuple[str, dict]]:
     if not 0 < path.stat().st_size <= MAX_FILE_BYTES:
         raise ValueError("Input file must be between 1 byte and 50 MiB")
     suffix = path.suffix.lower()
+    if suffix == ".pdf":
+        return render_pdf(path)
     expected = IMAGE_FORMATS.get(suffix)
     if expected is None:
         raise ValueError(f"Unsupported file type: {suffix}")
