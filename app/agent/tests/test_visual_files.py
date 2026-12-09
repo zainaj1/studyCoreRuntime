@@ -72,6 +72,17 @@ class VisualFileTests(unittest.TestCase):
     def test_gif_frames_in_order(self):
         self.assert_animation(self.make_animation("animated.gif", "GIF"))
 
+    def test_webp_frames_in_order(self):
+        self.assert_animation(self.make_animation("animated.webp", "WEBP"))
+
+    def test_static_webp(self):
+        path = self.make_image("slide.WEBP", "WEBP")
+        [(label, block)] = load_visuals(str(path))
+        self.assertEqual(label, "Image 1")
+        with Image.open(BytesIO(block["image"]["source"]["bytes"])) as image:
+            self.assertEqual(image.size, (30, 20))
+            self.assertEqual(image.format, "PNG")
+
     def test_frame_limit_rejects_instead_of_truncating(self):
         path = self.make_animation("animated.gif", "GIF")
         with patch("services.visual_files.MAX_IMAGES", 1):

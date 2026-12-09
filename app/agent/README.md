@@ -24,6 +24,9 @@ GIF inputs support static images and animations of up to 50 frames. Each decoded
 frame becomes a PNG block, in order, and is analyzed separately. Transparency is
 composited onto white. Longer animations are rejected rather than truncated.
 
+WebP inputs use the same PNG normalization and frame-by-frame handling as GIF,
+including static images, transparency, and animations of up to 50 frames.
+
 # Layout
 
 The generated application code lives at the agent root directory. At the root, there is a `.gitignore` file, an

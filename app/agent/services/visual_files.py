@@ -10,8 +10,11 @@ MAX_FILE_BYTES = 50 * 1024 * 1024
 MAX_IMAGES = 50
 MAX_IMAGE_BYTES = 3_750_000
 MAX_EDGE = 1568
-IMAGE_FORMATS = {".png": "PNG", ".jpg": "JPEG", ".jpeg": "JPEG", ".gif": "GIF"}
-ANIMATED_FORMATS = {"GIF"}
+IMAGE_FORMATS = {
+    ".png": "PNG", ".jpg": "JPEG", ".jpeg": "JPEG",
+    ".gif": "GIF", ".webp": "WEBP",
+}
+ANIMATED_FORMATS = {"GIF", "WEBP"}
 
 
 def image_block(image: Image.Image, output_format: str = "png") -> dict:
