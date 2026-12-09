@@ -4,6 +4,11 @@ from io import BytesIO
 from pathlib import Path
 import warnings
 import math
+import os
+import shutil
+import subprocess
+import tempfile
+import zipfile
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 import pypdfium2 as pdfium
@@ -17,6 +22,49 @@ IMAGE_FORMATS = {
     ".gif": "GIF", ".webp": "WEBP",
 }
 ANIMATED_FORMATS = {"GIF", "WEBP"}
+
+
+def render_powerpoint(path: Path) -> list[tuple[str, dict]]:
+    """Convert a presentation with LibreOffice, then render its slide layouts."""
+    if path.suffix.lower() == ".pptx":
+        try:
+            with zipfile.ZipFile(path) as archive:
+                if not {"[Content_Types].xml", "ppt/presentation.xml"} <= set(archive.namelist()):
+                    raise ValueError("File is not a PowerPoint presentation")
+                if sum(item.file_size for item in archive.infolist()) > 250 * 1024 * 1024:
+                    raise ValueError("Expanded PowerPoint content exceeds 250 MiB")
+        except zipfile.BadZipFile as exc:
+            raise ValueError("Invalid PPTX archive") from exc
+    else:
+        with path.open("rb") as stream:
+            if stream.read(8) != b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
+                raise ValueError("Invalid legacy PPT file")
+
+    executable = os.environ.get("LIBREOFFICE_PATH") or shutil.which("soffice") or shutil.which("libreoffice")
+    mac_executable = Path("/Applications/LibreOffice.app/Contents/MacOS/soffice")
+    if executable is None and mac_executable.is_file():
+        executable = str(mac_executable)
+    if not executable:
+        raise ValueError("PowerPoint rendering requires LibreOffice; install it on the runtime "
+                         "host or set LIBREOFFICE_PATH to its soffice executable")
+    with tempfile.TemporaryDirectory(prefix="studycore-slides-") as directory:
+        root = Path(directory)
+        # A private profile avoids interference with other conversions/open GUI sessions.
+        command = [executable, f"-env:UserInstallation={(root / 'profile').as_uri()}",
+                   "--headless", "--convert-to", "pdf:impress_pdf_Export",
+                   "--outdir", str(root), str(path.resolve())]
+        try:
+            result = subprocess.run(command, capture_output=True, timeout=120, check=False)
+        except subprocess.TimeoutExpired as exc:
+            raise ValueError("PowerPoint conversion timed out after 120 seconds") from exc
+        except OSError as exc:
+            raise ValueError("Could not start LibreOffice; check LIBREOFFICE_PATH") from exc
+        pdf = root / f"{path.stem}.pdf"
+        if result.returncode != 0 or not pdf.is_file():
+            raise ValueError("LibreOffice could not convert this PowerPoint presentation")
+        if not 0 < pdf.stat().st_size <= MAX_FILE_BYTES:
+            raise ValueError("Converted PowerPoint PDF must be between 1 byte and 50 MiB")
+        return render_pdf(pdf, label_prefix="Slide")
 
 
 def render_pdf(path: Path, label_prefix: str = "Page") -> list[tuple[str, dict]]:
@@ -71,6 +119,8 @@ def load_visuals(file_path: str) -> list[tuple[str, dict]]:
     suffix = path.suffix.lower()
     if suffix == ".pdf":
         return render_pdf(path)
+    if suffix in {".ppt", ".pptx"}:
+        return render_powerpoint(path)
     expected = IMAGE_FORMATS.get(suffix)
     if expected is None:
         raise ValueError(f"Unsupported file type: {suffix}")

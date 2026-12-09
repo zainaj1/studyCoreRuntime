@@ -1,5 +1,8 @@
 import tempfile
 import unittest
+import subprocess
+import zipfile
+from types import SimpleNamespace
 from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
@@ -108,6 +111,64 @@ class VisualFileTests(unittest.TestCase):
         path.write_bytes(b"invalid pdf")
         with self.assertRaisesRegex(ValueError, "Cannot render PDF"):
             load_visuals(str(path))
+
+    def make_presentation(self, suffix=".pptx"):
+        path = self.root / f"lecture slides{suffix}"
+        if suffix == ".pptx":
+            # Container validation fixture; conversion is mocked in unit tests.
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.writestr("[Content_Types].xml", "<Types/>")
+                archive.writestr("ppt/presentation.xml", "<presentation/>")
+        else:
+            path.write_bytes(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1fixture")
+        return path
+
+    def test_powerpoint_conversion_and_cleanup(self):
+        pdf_bytes = self.make_pdf().read_bytes()
+        output_directories = []
+
+        def convert(command, **kwargs):
+            self.assertEqual(kwargs["timeout"], 120)
+            self.assertNotIn("shell", kwargs)
+            destination = Path(command[command.index("--outdir") + 1])
+            output_directories.append(destination)
+            source = Path(command[-1])
+            self.assertTrue(source.is_absolute())
+            (destination / f"{source.stem}.pdf").write_bytes(pdf_bytes)
+            return SimpleNamespace(returncode=0)
+
+        with patch.dict("os.environ", {"LIBREOFFICE_PATH": "/test/soffice"}):
+            with patch("services.visual_files.subprocess.run", side_effect=convert):
+                for suffix in (".ppt", ".pptx"):
+                    visuals = load_visuals(str(self.make_presentation(suffix)))
+                    self.assertEqual([label for label, _ in visuals], ["Slide 1", "Slide 2"])
+        self.assertTrue(all(not path.exists() for path in output_directories))
+
+    def test_powerpoint_missing_converter(self):
+        path = self.make_presentation()
+        with patch.dict("os.environ", {"LIBREOFFICE_PATH": "/missing/soffice"}):
+            with self.assertRaisesRegex(ValueError, "Could not start LibreOffice"):
+                load_visuals(str(path))
+
+    def test_powerpoint_timeout_and_failed_conversion(self):
+        path = self.make_presentation()
+        with patch.dict("os.environ", {"LIBREOFFICE_PATH": "/test/soffice"}):
+            with patch("services.visual_files.subprocess.run",
+                       side_effect=subprocess.TimeoutExpired("soffice", 120)):
+                with self.assertRaisesRegex(ValueError, "timed out"):
+                    load_visuals(str(path))
+            for code in (0, 1):
+                with patch("services.visual_files.subprocess.run",
+                           return_value=SimpleNamespace(returncode=code)):
+                    with self.assertRaisesRegex(ValueError, "could not convert"):
+                        load_visuals(str(path))
+
+    def test_fake_powerpoint_rejected(self):
+        for suffix in (".ppt", ".pptx"):
+            path = self.root / f"fake{suffix}"
+            path.write_bytes(b"not a presentation")
+            with self.assertRaisesRegex(ValueError, "Invalid"):
+                load_visuals(str(path))
 
     def test_frame_limit_rejects_instead_of_truncating(self):
         path = self.make_animation("animated.gif", "GIF")

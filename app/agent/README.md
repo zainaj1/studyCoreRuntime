@@ -32,6 +32,24 @@ pages and visual diagrams are included. PDFs must contain 1–50 pages and must 
 require a password. Pages are analyzed separately with ordered page labels.
 Rendering uses up to 144 DPI, bounded by the same 1568-pixel edge limit.
 
+PowerPoint inputs (`.pptx` and legacy `.ppt`) are converted to PDF by LibreOffice,
+then rendered as ordered slide images with the same 50-page limit. This preserves
+visible slide layouts, diagrams and charts; speaker notes, transitions, embedded
+video playback and animation steps are not included. Install LibreOffice on the
+host with the fonts used by the presentation. `soffice`/`libreoffice` is discovered
+on PATH (or in the standard macOS application location); alternatively set
+`LIBREOFFICE_PATH` to the executable. Conversion uses a private temporary profile
+and a 120-second timeout, and cleans up output afterward.
+
+The current AgentCore CodeZip configuration does **not** bundle LibreOffice.
+For PowerPoint in a hosted runtime, run conversion on a host/container containing
+LibreOffice or convert to PDF before sending material to this runtime. Python
+dependencies alone enable images and PDFs, not the PowerPoint converter.
+
+The test suite exercises real image decoding and PDF rendering. PowerPoint
+converter calls are mocked, including failures and cleanup; a real LibreOffice
+installation is required to verify presentation/font fidelity end to end.
+
 # Layout
 
 The generated application code lives at the agent root directory. At the root, there is a `.gitignore` file, an
