@@ -1,6 +1,7 @@
 from bedrock_agentcore.runtime import BedrockAgentCoreApp
 
 from agents.orchestrator import create_orchestrator
+from agents.intakes_agent import analyze_slide
 
 
 app = BedrockAgentCoreApp()
@@ -8,9 +9,19 @@ app = BedrockAgentCoreApp()
 
 @app.entrypoint
 def invoke(payload):
+    if not isinstance(payload, dict) or not isinstance(payload.get("prompt", ""), str):
+        raise ValueError("payload must be an object with a string prompt")
+    files = payload.get("files", [])
+    if not isinstance(files, list) or not all(isinstance(path, str) for path in files):
+        raise ValueError("files must be a list of local file paths")
+    if len(files) > 10:
+        raise ValueError("At most 10 files may be supplied per request")
+    prompt = payload.get("prompt", "")
+    for index, path in enumerate(files, 1):
+        prompt += f"\n\nSource file {index}:\n{analyze_slide(path)}"
     orchestrator = create_orchestrator()
 
-    result = orchestrator(payload["prompt"])
+    result = orchestrator(prompt)
 
     return {
         "study_guide": str(result)

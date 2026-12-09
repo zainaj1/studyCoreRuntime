@@ -1,5 +1,5 @@
 from strands import Agent, tool
-from pathlib import Path
+from services.visual_files import load_visuals
 
 
 @tool
@@ -27,6 +27,7 @@ def process_notes(notes: str) -> str:
 
 
 def analyze_slide(image_path: str) -> str:
+    visuals = load_visuals(image_path)
     agent = Agent(
         system_prompt="""
         Analyze educational lecture slides.
@@ -39,20 +40,13 @@ def analyze_slide(image_path: str) -> str:
         """
     )
 
-    image_bytes = Path(image_path).read_bytes()
-
-    result = agent([
-        {
-            "text": "Analyze this lecture slide."
-        },
-        {
-            "image": {
-                "format": "png",
-                "source": {
-                    "bytes": image_bytes
-                }
-            }
-        }
-    ])
-
-    return str(result)
+    results = []
+    for label, block in visuals:
+        # Each page/frame is independent; avoid resending earlier image history.
+        agent.messages.clear()
+        result = agent([
+            {"text": f"Analyze this lecture material ({label})."},
+            block,
+        ])
+        results.append(f"{label}:\n{result}")
+    return "\n\n".join(results)
