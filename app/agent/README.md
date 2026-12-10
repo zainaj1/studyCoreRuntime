@@ -122,3 +122,57 @@ Invoke the deployed Runtime with its native payload:
 ```bash
 agentcore invoke --runtime agent --payload '{"prompt":"Hello!"}'
 ```
+
+## AWS region and Bedrock model
+
+StudyCore infrastructure deploys to **us-east-2**. Preserve your existing AWS SSO
+profile, `sso_region`, start URL, and role selection. SSO sign-in can use a different
+region from infrastructure; do not rewrite authentication settings to Ohio.
+
+```sh
+export AWS_PROFILE=YOUR_EXISTING_PROFILE
+export AWS_DEFAULT_REGION=us-east-2
+export AWS_REGION="$AWS_DEFAULT_REGION"
+export CDK_DEFAULT_ACCOUNT="$(aws sts get-caller-identity --query Account --output text)"
+export CDK_DEFAULT_REGION="$AWS_DEFAULT_REGION"
+```
+
+The SDK clients use the standard Boto3 profile/environment region. Model and Memory
+clients fail if no region is configured, avoiding a library fallback to another
+region. These exports affect the current shell; `.env.example` is reference only.
+Hosted services supply AWS region configuration in their execution environment.
+
+`BEDROCK_MODEL_ID` overrides the existing `global.amazon.ergo-1-0` model identifier.
+That existing value has a global cross-region inference profile prefix; it is not
+an Ohio-only model. Its exact ID and availability from `us-east-2` still require
+account verification; the public documentation search did not confirm this exact
+spelling. It has been preserved rather than silently substituting a model.
+
+Use these read-only commands with your existing profile to identify supported
+models/profiles before choosing an override:
+
+```sh
+aws bedrock list-foundation-models --region "$AWS_DEFAULT_REGION"
+aws bedrock list-inference-profiles --region "$AWS_DEFAULT_REGION"
+aws bedrock get-inference-profile \
+  --region "$AWS_DEFAULT_REGION" \
+  --inference-profile-identifier YOUR_APPROVED_PROFILE_ID
+export BEDROCK_MODEL_ID=YOUR_APPROVED_MODEL_OR_PROFILE_ID
+```
+
+For a hosted Runtime, configure `BEDROCK_MODEL_ID` in the Runtime environment;
+exporting it locally alone does not update deployed configuration. Choose a model
+that supports the image inputs and structured output this app uses.
+
+A base model ID does not imply on-demand availability in every region. Some models
+require an inference profile; `us.` profiles route within a geography and `global.`
+profiles can route globally. An Ohio source endpoint does not restrict inference
+to Ohio. If the organization's SCP restricts the relevant Bedrock inference actions
+or destinations, a cross-region profile may fail even though infrastructure is in
+Ohio. Infrastructure restrictions alone do not establish whether inference is
+allowed. No SCP exceptions or policy changes are made by this project update.
+
+See AWS documentation for [profile regions and models](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-support.html),
+[geographic inference authorization](https://docs.aws.amazon.com/bedrock/latest/userguide/geographic-cross-region-inference.html),
+and [global inference authorization](https://docs.aws.amazon.com/bedrock/latest/userguide/global-cross-region-inference.html).
+Local tests and synthesis do not verify live model access or organization policy.

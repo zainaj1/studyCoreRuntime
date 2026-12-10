@@ -7,6 +7,17 @@ try {
   // The AgentCore CLI runs this app from agentcore/cdk/; readAgentCoreProject walks up to agentcore/.
   const project = readAgentCoreProject();
   const app = new App();
+  const account = process.env.CDK_DEFAULT_ACCOUNT;
+  const region = process.env.CDK_DEFAULT_REGION;
+  if (!account || !region) {
+    throw new Error('Set CDK_DEFAULT_ACCOUNT and CDK_DEFAULT_REGION before synthesis');
+  }
+  // Keep CLI target/state metadata aligned with the environment used by CDK.
+  for (const target of project.targets) {
+    if (target.account !== account || target.region !== region) {
+      throw new Error(`Target ${target.name} does not match CDK_DEFAULT_ACCOUNT/CDK_DEFAULT_REGION. Review aws-targets.json before continuing.`);
+    }
+  }
   // Box: every file asset of the stack (the agent code, the container build source, and the template)
   // goes under strands-box/, so the code location of each runtime in a Box project shows that it
   // belongs to the Box project. It is per stack, so it also covers a runtime with no `box`.
@@ -17,7 +28,7 @@ try {
     deployedState: project.deployedState,
   })) {
     new AgentCoreStack(app, stack.stackName, {
-      env: stack.env,
+      env: { account, region },
       tags: stack.tags,
       description: stack.description,
       synthesizer: boxProject ? new DefaultStackSynthesizer({ bucketPrefix: 'strands-box/' }) : undefined,

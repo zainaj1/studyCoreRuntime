@@ -22,7 +22,7 @@ agentcore deploy   # synthesizes, then deploys the stack for the selected target
 agentcore status   # reports the resources agentcore.json declares
 ```
 
-`npm run build` compiles the app, and `npx cdk synth` / `npx cdk diff` work from this directory too.
+`npm run build` compiles the app, and `npm run cdk -- synth` / `npm run cdk -- diff` work from this directory too.
 
 ## Extending the stack
 
@@ -50,3 +50,32 @@ emits a synth-time warning listing the permissions that were not attached, and t
 
 `agentcore status` reports only the resources `agentcore.json` declares; resources you add here are visible
 through CloudFormation (`aws cloudformation describe-stack-resources`).
+
+## StudyCore deployment environment
+
+Use the existing SSO profile without changing its authentication region. The
+infrastructure default is `us-east-2`; organization policies restrict infrastructure
+operations in `us-east-1` and `us-west-2`.
+
+```sh
+export AWS_PROFILE=YOUR_EXISTING_PROFILE
+export AWS_DEFAULT_REGION=us-east-2
+export AWS_REGION="$AWS_DEFAULT_REGION"
+export CDK_DEFAULT_ACCOUNT="$(aws sts get-caller-identity --query Account --output text)"
+export CDK_DEFAULT_REGION="$AWS_DEFAULT_REGION"
+npm run build
+node node_modules/aws-cdk/bin/cdk synth --strict --no-lookups
+```
+
+Both CDK environment variables are required by the app. `aws-targets.json` remains
+AgentCore CLI target metadata (currently Ohio); CDK checks that its target account
+and region match the environment before constructing stacks. A mismatch stops
+synthesis rather than mixing deployment state from different environments. Do not
+edit recorded deployment ARNs or `.cli` state to move resources between regions.
+The CLI schema requires literal account/region fields, so shell placeholders do
+not belong in that JSON file.
+
+Synthesis generates local templates only; it does not deploy. Existing CodeZip
+build assets must be available for the Runtime package. Review the synthesized
+changes before any separately authorized deployment. For model routing and SDK
+configuration, see [the agent README](../../app/agent/README.md#aws-region-and-bedrock-model).

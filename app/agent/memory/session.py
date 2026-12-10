@@ -1,17 +1,23 @@
 import os
 from typing import Optional
 
+import boto3
+from botocore.exceptions import NoRegionError
+
 from bedrock_agentcore.memory.integrations.strands.config import AgentCoreMemoryConfig, RetrievalConfig
 from bedrock_agentcore.memory.integrations.strands.session_manager import AgentCoreMemorySessionManager
 
 MEMORY_ID = os.getenv("MEMORY_AGENTMEMORY_ID")
-REGION = os.getenv("AWS_REGION")
 
 def get_memory_session_manager(
         session_id: str, actor_id: str,
 ) -> Optional[AgentCoreMemorySessionManager]:
     if not MEMORY_ID:
         return None
+
+    region = boto3.Session().region_name
+    if not region:
+        raise NoRegionError()
 
     retrieval_config = {
         f"/users/{actor_id}/facts": RetrievalConfig(top_k=3, relevance_score=0.0),
@@ -25,5 +31,5 @@ def get_memory_session_manager(
             actor_id=actor_id,
             retrieval_config=retrieval_config,
         ),
-        REGION,
+        region,
     )
