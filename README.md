@@ -2,17 +2,29 @@
 
 StudyCore is intended to turn notes and lecture slides into a researched, illustrated study guide. This repository currently runs a Strands orchestrator with intake and composition agents on Amazon Bedrock AgentCore Runtime. It returns study-guide **text**. The sibling `studyCoreTools` repository implements five document tools and their Gateway, Lambda, and S3 infrastructure.
 
-**These are independently testable components, not yet an integrated upload-to-PDF application.** Runtime does not currently use Gateway, S3, the model loader, or the memory helper. Frontend/backend, research, visual generation, and production job authorization are not present in this workspace. Start with the [implementation inventory and gaps](docs/01-architecture.md#implementation-inventory-and-gaps).
+**Runtime now uses Gateway for artifact composition, review, and PDF generation, but does not yet implement uploads or direct S3 fetching.** The model loader and memory helper are not wired into active agents. Frontend/backend, research, visual generation, and production job authorization are not present in this workspace. Start with the [implementation inventory and gaps](docs/01-architecture.md#implementation-inventory-and-gaps).
 
 ```mermaid
 flowchart LR
     Caller --> Runtime[AgentCore Runtime: main.invoke]
     Runtime --> Agents[Strands intake and composition]
     Agents --> Bedrock[Amazon Bedrock]
-    Runtime -. integration needed .-> Gateway[AgentCore Gateway]
+    Agents --> Gateway[AgentCore Gateway]
     Gateway --> Lambda[Five studyCoreTools Lambdas]
     Lambda --> S3[(Private job documents)]
 ```
+
+## Invoke the deployed runtime
+
+From this repository, with your deployment AWS credentials active:
+
+```sh
+agentcore invoke --runtime agent --target default --region us-east-2 \
+  --payload '{"prompt":"Create a short study guide about cell membranes."}'
+```
+
+See [invoking the deployed agent](docs/03-agentcore-runtime.md#6-invoke-the-deployed-agent)
+for job/PDF payloads, response files, the AWS CLI alternative, and permission troubleshooting.
 
 ## Recommended reading order
 
