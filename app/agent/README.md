@@ -190,7 +190,10 @@ Set `GATEWAY_URL` to the deployed MCP endpoint and `GATEWAY_REGION` to its regio
 `bedrock-agentcore:InvokeGateway` on that Gateway. Configuration is checked when
 composition connects, so importing the app and running intake do not require it.
 Document tools still require an authorized job; no job identity is invented by
-this integration. Hosted environment variables and IAM must be configured
+this integration. The CDK stack sets `GATEWAY_URL` to
+`https://studycore-dev-tools-pmogub19jp.gateway.bedrock-agentcore.us-east-2.amazonaws.com/mcp`
+and `GATEWAY_REGION` to `us-east-2` on the hosted runtime during `agentcore deploy`.
+Local runs still use the environment or `.env`. IAM permissions must be configured
 separately. Offline tests mock Gateway and model calls; they do not verify AWS
 access.
 

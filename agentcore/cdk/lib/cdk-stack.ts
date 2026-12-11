@@ -19,14 +19,11 @@ export class AgentCoreStack extends Stack {
     super(scope, id, props);
     this.application = new AgentCoreApplication(this, 'Application', props.application);
 
-    // Example: give a runtime a DynamoDB table.
-    //
-    // import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
-    // const orders = new dynamodb.Table(this, 'Orders', {
-    //   partitionKey: { name: 'pk', type: dynamodb.AttributeType.STRING },
-    // });
-    // const checkout = this.application.runtime('checkout'); // or .harness('support')
-    // checkout.grantReadWrite(orders);
-    // checkout.addEnvironmentVariable('ORDERS_TABLE', orders.tableName);
+    const agent = this.application.runtime('agent');
+    agent.addEnvironmentVariable(
+      'GATEWAY_URL',
+      'https://studycore-dev-tools-pmogub19jp.gateway.bedrock-agentcore.us-east-2.amazonaws.com/mcp',
+    );
+    agent.addEnvironmentVariable('GATEWAY_REGION', 'us-east-2');
   }
 }
