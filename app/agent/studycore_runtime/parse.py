@@ -1,5 +1,6 @@
 from typing import Any
 
+
 def _strip_trailing_tool_use(messages: Any) -> list[dict]:
     """Strip toolUse blocks from the tail until the last message has none."""
     if not isinstance(messages, list):

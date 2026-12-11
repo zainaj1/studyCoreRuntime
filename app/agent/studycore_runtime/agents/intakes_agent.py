@@ -1,7 +1,7 @@
 from strands import Agent
 
-from models.structured_output import ExtractedContent
-from services.visual_files import load_visuals
+from studycore_runtime.models.structured_output import ExtractedContent
+from studycore_runtime.services.visual_files import load_visuals
 
 
 def analyze_slide(image_path: str) -> ExtractedContent:

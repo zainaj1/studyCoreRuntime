@@ -2,10 +2,14 @@ import os
 from typing import Optional
 
 import boto3
+from bedrock_agentcore.memory.integrations.strands.config import (
+    AgentCoreMemoryConfig,
+    RetrievalConfig,
+)
+from bedrock_agentcore.memory.integrations.strands.session_manager import (
+    AgentCoreMemorySessionManager,
+)
 from botocore.exceptions import NoRegionError
-
-from bedrock_agentcore.memory.integrations.strands.config import AgentCoreMemoryConfig, RetrievalConfig
-from bedrock_agentcore.memory.integrations.strands.session_manager import AgentCoreMemorySessionManager
 
 MEMORY_ID = os.getenv("MEMORY_AGENTMEMORY_ID")
 

@@ -1,7 +1,7 @@
-from strands.tools.mcp import MCPClient
 from mcp_proxy_for_aws.client import aws_iam_streamablehttp_client
+from strands.tools.mcp import MCPClient
 
-from config import gateway_settings
+from studycore_runtime.config import gateway_settings
 
 
 def create_gateway_client() -> MCPClient:

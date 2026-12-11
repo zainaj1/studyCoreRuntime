@@ -1,15 +1,15 @@
+import subprocess
 import tempfile
 import unittest
-import subprocess
 import zipfile
-from types import SimpleNamespace
 from io import BytesIO
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from PIL import Image
 
-from services.visual_files import load_visuals
+from studycore_runtime.services.visual_files import load_visuals
 
 
 class VisualFileTests(unittest.TestCase):
@@ -102,7 +102,7 @@ class VisualFileTests(unittest.TestCase):
                 self.assertGreater(pixel[0 if index == 0 else 2], 240)
 
     def test_pdf_page_limit(self):
-        with patch("services.visual_files.MAX_IMAGES", 1):
+        with patch("studycore_runtime.services.visual_files.MAX_IMAGES", 1):
             with self.assertRaisesRegex(ValueError, "pages"):
                 load_visuals(str(self.make_pdf()))
 
@@ -138,7 +138,7 @@ class VisualFileTests(unittest.TestCase):
             return SimpleNamespace(returncode=0)
 
         with patch.dict("os.environ", {"LIBREOFFICE_PATH": "/test/soffice"}):
-            with patch("services.visual_files.subprocess.run", side_effect=convert):
+            with patch("studycore_runtime.services.visual_files.subprocess.run", side_effect=convert):
                 for suffix in (".ppt", ".pptx"):
                     visuals = load_visuals(str(self.make_presentation(suffix)))
                     self.assertEqual([label for label, _ in visuals], ["Slide 1", "Slide 2"])
@@ -153,12 +153,12 @@ class VisualFileTests(unittest.TestCase):
     def test_powerpoint_timeout_and_failed_conversion(self):
         path = self.make_presentation()
         with patch.dict("os.environ", {"LIBREOFFICE_PATH": "/test/soffice"}):
-            with patch("services.visual_files.subprocess.run",
+            with patch("studycore_runtime.services.visual_files.subprocess.run",
                        side_effect=subprocess.TimeoutExpired("soffice", 120)):
                 with self.assertRaisesRegex(ValueError, "timed out"):
                     load_visuals(str(path))
             for code in (0, 1):
-                with patch("services.visual_files.subprocess.run",
+                with patch("studycore_runtime.services.visual_files.subprocess.run",
                            return_value=SimpleNamespace(returncode=code)):
                     with self.assertRaisesRegex(ValueError, "could not convert"):
                         load_visuals(str(path))
@@ -172,7 +172,7 @@ class VisualFileTests(unittest.TestCase):
 
     def test_frame_limit_rejects_instead_of_truncating(self):
         path = self.make_animation("animated.gif", "GIF")
-        with patch("services.visual_files.MAX_IMAGES", 1):
+        with patch("studycore_runtime.services.visual_files.MAX_IMAGES", 1):
             with self.assertRaisesRegex(ValueError, "frames"):
                 load_visuals(str(path))
 

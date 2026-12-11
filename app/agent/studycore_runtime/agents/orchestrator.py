@@ -1,6 +1,6 @@
 from strands import Agent
 
-from agents.composition_agent import compose_notes
+from studycore_runtime.agents.composition_agent import compose_notes
 
 
 def create_orchestrator():

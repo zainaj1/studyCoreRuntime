@@ -36,8 +36,8 @@ From **`app/agent`**, after verifying the default model, invoke individual speci
 
 ```sh
 cd "$RUNTIME_ROOT/app/agent"
-.venv/bin/python -c 'from agents.intakes_agent import process_notes; print(process_notes("Cells have membranes.").model_dump_json())'
-.venv/bin/python -c 'from agents.composition_agent import compose_notes; print(compose_notes("Cells have membranes."))'
+.venv/bin/python -c 'from studycore_runtime.agents.intakes_agent import analyze_slide; print(analyze_slide("/path/to/slide.png").model_dump_json())'
+.venv/bin/python -c 'from studycore_runtime.agents.composition_agent import compose_notes; print(compose_notes("Cells have membranes."))'
 ```
 
 Expected outputs: extraction JSON with `concepts`, `knowledge_gaps`, `suggested_visuals`, and then study-note text. For a trusted local slide, call `analyze_slide` with an existing path; [visual-file notes](../app/agent/README.md#visual-source-files) describe formats/limits. Install LibreOffice and fonts only if testing PowerPoint; mocked conversion tests do not establish real rendering fidelity.
@@ -49,8 +49,8 @@ From **`app/agent`**, this executable example makes no inference call:
 ```sh
 .venv/bin/python - <<'PYTHON'
 from unittest.mock import Mock, patch
-from main import invoke
-with patch("main.create_orchestrator", return_value=Mock(return_value="Fixture guide")):
+from studycore_runtime.runtime import invoke
+with patch("studycore_runtime.runtime.create_orchestrator", return_value=Mock(return_value="Fixture guide")):
     assert invoke({"prompt": "Synthetic notes"}) == {"study_guide": "Fixture guide"}
 print("Mocked entrypoint OK")
 PYTHON

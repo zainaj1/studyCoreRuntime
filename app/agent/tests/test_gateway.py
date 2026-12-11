@@ -4,10 +4,13 @@ from unittest.mock import MagicMock, call, patch
 
 from strands.types.collections import PaginatedList
 
-from agents.composition_agent import compose_notes
-from agents.orchestrator import create_orchestrator
-from config import gateway_settings
-from tools.gateway_client import create_gateway_client, list_gateway_tools
+from studycore_runtime.agents.composition_agent import compose_notes
+from studycore_runtime.agents.orchestrator import create_orchestrator
+from studycore_runtime.config import gateway_settings
+from studycore_runtime.tools.gateway_client import (
+    create_gateway_client,
+    list_gateway_tools,
+)
 
 
 class GatewayTests(unittest.TestCase):
@@ -20,8 +23,8 @@ class GatewayTests(unittest.TestCase):
         with patch.dict(os.environ, {
             'GATEWAY_URL': 'https://example.com/mcp',
             'GATEWAY_REGION': 'us-east-2',
-        }), patch('tools.gateway_client.MCPClient') as client, patch(
-            'tools.gateway_client.aws_iam_streamablehttp_client'
+        }), patch('studycore_runtime.tools.gateway_client.MCPClient') as client, patch(
+            'studycore_runtime.tools.gateway_client.aws_iam_streamablehttp_client'
         ) as transport:
             create_gateway_client()
             client.call_args.args[0]()
@@ -67,8 +70,8 @@ class GatewayTests(unittest.TestCase):
                     return 'study guide'
 
                 agent = MagicMock(side_effect=invoke)
-                with patch('agents.composition_agent.create_gateway_client', return_value=context), patch(
-                    'agents.composition_agent.Agent', return_value=agent
+                with patch('studycore_runtime.agents.composition_agent.create_gateway_client', return_value=context), patch(
+                    'studycore_runtime.agents.composition_agent.Agent', return_value=agent
                 ) as constructor:
                     if fail:
                         with self.assertRaisesRegex(RuntimeError, 'model failed'):
@@ -79,7 +82,7 @@ class GatewayTests(unittest.TestCase):
                 context.__exit__.assert_called_once()
 
     def test_orchestrator_only_delegates_to_composition(self):
-        with patch('agents.orchestrator.Agent') as constructor:
+        with patch('studycore_runtime.agents.orchestrator.Agent') as constructor:
             create_orchestrator()
         self.assertEqual(constructor.call_args.kwargs['tools'], [compose_notes])
         self.assertNotIn('process_notes', constructor.call_args.kwargs['system_prompt'])

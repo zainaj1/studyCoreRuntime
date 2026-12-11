@@ -193,3 +193,12 @@ Document tools still require an authorized job; no job identity is invented by
 this integration. Hosted environment variables and IAM must be configured
 separately. Offline tests mock Gateway and model calls; they do not verify AWS
 access.
+
+## Python imports
+
+Application modules live in the `studycore_runtime` package to avoid collisions
+with the sibling Tools project's `tools` package. After syncing dependencies,
+use imports such as `from studycore_runtime.runtime import invoke`.
+`main.py` remains the AgentCore CodeZip entrypoint. From this directory, run
+`uv sync --frozen` and `.venv/bin/python -m unittest discover -s tests -v`.
+Select this directory's `.venv/bin/python` as the editor interpreter.

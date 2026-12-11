@@ -2,9 +2,9 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-from agents.intakes_agent import analyze_slide
-from models.structured_output import Concept, ExtractedContent
-from main import invoke
+from studycore_runtime.agents.intakes_agent import analyze_slide
+from studycore_runtime.models.structured_output import Concept, ExtractedContent
+from studycore_runtime.runtime import invoke
 
 
 class VisualIntakeTests(unittest.TestCase):
@@ -23,9 +23,9 @@ class VisualIntakeTests(unittest.TestCase):
         agent = MagicMock(side_effect=[
             SimpleNamespace(structured_output=extracted) for extracted in extractions
         ])
-        with patch("agents.intakes_agent.load_visuals", return_value=[
+        with patch("studycore_runtime.agents.intakes_agent.load_visuals", return_value=[
             ("Slide 1", first), ("Slide 2", second),
-        ]), patch("agents.intakes_agent.Agent", return_value=agent):
+        ]), patch("studycore_runtime.agents.intakes_agent.Agent", return_value=agent):
             result = analyze_slide("lecture.pptx")
         self.assertIsInstance(result, ExtractedContent)
         self.assertEqual([concept.name for concept in result.concepts], ["First", "Second"])
@@ -43,8 +43,8 @@ class VisualIntakeTests(unittest.TestCase):
         orchestrator = MagicMock(return_value="Study guide")
         image_content = self.extracted_content("Image")
         slide_content = self.extracted_content("Slide")
-        with patch("main.analyze_slide", side_effect=[image_content, slide_content]) as analyze:
-            with patch("main.create_orchestrator", return_value=orchestrator):
+        with patch("studycore_runtime.runtime.analyze_slide", side_effect=[image_content, slide_content]) as analyze:
+            with patch("studycore_runtime.runtime.create_orchestrator", return_value=orchestrator):
                 result = invoke({"prompt": "Help me study", "files": ["image.png", "deck.pptx"]})
         self.assertEqual(result, {"study_guide": "Study guide"})
         self.assertEqual([call.args[0] for call in analyze.call_args_list], ["image.png", "deck.pptx"])
@@ -55,19 +55,19 @@ class VisualIntakeTests(unittest.TestCase):
 
     def test_missing_structured_output_fails_explicitly(self):
         agent = MagicMock(return_value=SimpleNamespace(structured_output=None))
-        with patch("agents.intakes_agent.Agent", return_value=agent):
-            with patch("agents.intakes_agent.load_visuals", return_value=[("Page 1", {})]):
+        with patch("studycore_runtime.agents.intakes_agent.Agent", return_value=agent):
+            with patch("studycore_runtime.agents.intakes_agent.load_visuals", return_value=[("Page 1", {})]):
                 with self.assertRaisesRegex(ValueError, "Page 1"):
                     analyze_slide("notes.pdf")
 
     def test_plain_prompt_still_works(self):
         orchestrator = MagicMock(return_value="Study guide")
-        with patch("main.create_orchestrator", return_value=orchestrator):
+        with patch("studycore_runtime.runtime.create_orchestrator", return_value=orchestrator):
             invoke({"prompt": "My notes"})
         orchestrator.assert_called_once_with("My notes")
 
     def test_invalid_file_lists_fail_before_model_calls(self):
-        with patch("main.create_orchestrator") as create:
+        with patch("studycore_runtime.runtime.create_orchestrator") as create:
             for files in ("photo.png", [123], ["photo.png"] * 11):
                 with self.assertRaises(ValueError):
                     invoke({"files": files})

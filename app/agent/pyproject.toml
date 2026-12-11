@@ -22,4 +22,7 @@ dependencies = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["."]
+packages = ["studycore_runtime"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["studycore_runtime"]

@@ -8,11 +8,11 @@ Runtime hosts the agent process and provides an invocation API, managed compute,
 
 ## 2. Verify model initialization before spending on deployment
 
-Every active `Agent` currently relies on Strands defaults. [load_model](../app/agent/model/load.py) is tested but not called by those agents. Therefore exporting `BEDROCK_MODEL_ID` does not select their model. From **`app/agent`**, after dependency installation, inspect the instantiated default without invoking it:
+Every active `Agent` currently relies on Strands defaults. [load_model](../app/agent/studycore_runtime/model/load.py) is tested but not called by those agents. Therefore exporting `BEDROCK_MODEL_ID` does not select their model. From **`app/agent`**, after dependency installation, inspect the instantiated default without invoking it:
 
 ```sh
 cd "$RUNTIME_ROOT/app/agent"
-.venv/bin/python -c 'from agents.orchestrator import create_orchestrator; print(create_orchestrator().model.config)'
+.venv/bin/python -c 'from studycore_runtime.agents.orchestrator import create_orchestrator; print(create_orchestrator().model.config)'
 ```
 
 Success prints model configuration. Compare the reported model with your approved model access and region; constructing a client is not an inference test. If the default is unacceptable/unavailable, stop the model-backed path until the application explicitly passes an approved model to the orchestrator, intake, slide, and composition agents. This is an identified code change, not a deployment flag. Also configure explicit output-token limits and retry budgets there. The loader's unverified `global.amazon.ergo-1-0` fallback must not be assumed valid.

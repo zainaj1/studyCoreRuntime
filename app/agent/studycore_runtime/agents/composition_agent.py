@@ -1,5 +1,9 @@
 from strands import Agent, tool
-from tools.gateway_client import create_gateway_client, list_gateway_tools
+
+from studycore_runtime.tools.gateway_client import (
+    create_gateway_client,
+    list_gateway_tools,
+)
 
 
 @tool

@@ -64,9 +64,9 @@ sequenceDiagram
     Entry-->>Caller: study_guide string
 ```
 
-[main.invoke](../app/agent/main.py) creates a fresh orchestrator for each request. It does not call [parse_payload](../app/agent/parse.py), so `messages` and `actorId` are not active input features. [create_orchestrator](../app/agent/agents/orchestrator.py) asks the model to call intake before composition; this is a prompt instruction, not a deterministic state machine or guaranteed ordering.
+[main.invoke](../app/agent/main.py) creates a fresh orchestrator for each request. It does not call [parse_payload](../app/agent/studycore_runtime/parse.py), so `messages` and `actorId` are not active input features. [create_orchestrator](../app/agent/studycore_runtime/agents/orchestrator.py) asks the model to call intake before composition; this is a prompt instruction, not a deterministic state machine or guaranteed ordering.
 
-[analyze_slide](../app/agent/agents/intakes_agent.py) clears agent messages between pages and combines `ExtractedContent`; it preserves file/page provenance. [compose_notes](../app/agent/agents/composition_agent.py) returns prose. There are no research or image-generation tools. Identifying a knowledge gap or suggesting a visual does not fill or generate it.
+[analyze_slide](../app/agent/studycore_runtime/agents/intakes_agent.py) clears agent messages between pages and combines `ExtractedContent`; it preserves file/page provenance. [compose_notes](../app/agent/studycore_runtime/agents/composition_agent.py) returns prose. There are no research or image-generation tools. Identifying a knowledge gap or suggesting a visual does not fill or generate it.
 
 ## Intended document workflow — not yet end to end
 
@@ -90,10 +90,10 @@ The backend must derive user identity from authentication, create the job owners
 
 | Area | Evidence/current status | Required improvement or verification |
 | --- | --- | --- |
-| Agents | [orchestrator](../app/agent/agents/orchestrator.py), intake, composition exist | Enforce workflow steps outside prompts where completion matters |
-| Model configuration | Every active agent uses `Agent(...)` without `model=` | Wire [load_model](../app/agent/model/load.py) to all agents and set explicit token budgets; `BEDROCK_MODEL_ID` currently has no effect on them |
+| Agents | [orchestrator](../app/agent/studycore_runtime/agents/orchestrator.py), intake, composition exist | Enforce workflow steps outside prompts where completion matters |
+| Model configuration | Every active agent uses `Agent(...)` without `model=` | Wire [load_model](../app/agent/studycore_runtime/model/load.py) to all agents and set explicit token budgets; `BEDROCK_MODEL_ID` currently has no effect on them |
 | Model ID | Unused loader defaults to `global.amazon.ergo-1-0` | Verify an approved supported ID/profile; this exact default was not confirmed in public docs |
-| Memory/history | Memory resource declared; [helper](../app/agent/memory/session.py) and parser exist | Connect verified actor/session context and a session manager if persistence is wanted |
+| Memory/history | Memory resource declared; [helper](../app/agent/studycore_runtime/memory/session.py) and parser exist | Connect verified actor/session context and a session manager if persistence is wanted |
 | Gateway client | No MCP transport/dependency or tool registration in Runtime | Add IAM transport, pagination, allowlisting, and error handling |
 | Document input | `files` means local paths; no S3 fetch or upload API | Add trusted job-scoped fetching; never expose arbitrary host paths to users |
 | Output | `study_guide` is text | Produce/validate tools' `StudyGuide` JSON before saving/rendering |

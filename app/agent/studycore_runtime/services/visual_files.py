@@ -1,18 +1,18 @@
 """Load local images, PDFs, and presentations as labeled vision-model blocks."""
 
-from contextlib import closing
-from io import BytesIO
 import math
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import warnings
 import zipfile
+from contextlib import closing
+from io import BytesIO
+from pathlib import Path
 
-from PIL import Image, ImageOps, UnidentifiedImageError
 import pypdfium2 as pdfium
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 MAX_FILE_BYTES = 50 * 1024 * 1024
 MAX_IMAGES = 50
