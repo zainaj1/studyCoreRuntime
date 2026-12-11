@@ -1,27 +1,32 @@
 from strands import Agent, tool
+from tools.gateway_client import create_gateway_client, list_gateway_tools
 
 
 @tool
 def compose_notes(content: str) -> str:
     """Transform extracted educational content into a study guide."""
 
-    agent = Agent(
-        system_prompt="""
-        You are an educational content specialist.
+    with create_gateway_client() as gateway_client:
+        tools = list_gateway_tools(gateway_client)
 
-        Transform the supplied material into clear study notes.
+        agent = Agent(
+            tools=tools,
+            system_prompt="""
+            You are an educational content specialist.
 
-        Include:
-        - An organized outline
-        - Definitions
-        - Explanations
-        - Examples
-        - Key takeaways
-        - Practice questions
+            Transform the supplied material into clear study notes.
 
-        Distinguish source material from supplementary information.
-        Do not invent citations.
-        """
-    )
+            Include:
+            - An organized outline
+            - Definitions
+            - Explanations
+            - Examples
+            - Key takeaways
+            - Practice questions
 
-    return str(agent(content))
+            Distinguish source material from supplementary information.
+            Do not invent citations.
+            """
+        )
+
+        return str(agent(content))

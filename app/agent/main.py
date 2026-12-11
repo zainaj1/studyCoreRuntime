@@ -17,6 +17,7 @@ def invoke(payload):
     if len(files) > 10:
         raise ValueError("At most 10 files may be supplied per request")
     prompt = payload.get("prompt", "")
+
     for index, path in enumerate(files, 1):
         extracted_content = analyze_slide(path)
         prompt += f"\n\nSource file {index}:\n{extracted_content.model_dump_json()}"

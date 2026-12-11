@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-from agents.intakes_agent import analyze_slide, process_notes
+from agents.intakes_agent import analyze_slide
 from models.structured_output import Concept, ExtractedContent
 from main import invoke
 
@@ -15,14 +15,6 @@ class VisualIntakeTests(unittest.TestCase):
             knowledge_gaps=[f"Explain {name}"],
             suggested_visuals=[f"Diagram of {name}"],
         )
-
-    def test_notes_return_structured_content(self):
-        extracted = self.extracted_content("Gravity")
-        agent = MagicMock(return_value=SimpleNamespace(structured_output=extracted))
-        with patch("agents.intakes_agent.Agent", return_value=agent):
-            result = process_notes("Gravity notes")
-        self.assertIs(result, extracted)
-        agent.assert_called_once_with("Gravity notes", structured_output_model=ExtractedContent)
 
     def test_each_slide_is_analyzed_and_labeled(self):
         first = {"image": {"format": "png", "source": {"bytes": b"first"}}}
@@ -64,8 +56,6 @@ class VisualIntakeTests(unittest.TestCase):
     def test_missing_structured_output_fails_explicitly(self):
         agent = MagicMock(return_value=SimpleNamespace(structured_output=None))
         with patch("agents.intakes_agent.Agent", return_value=agent):
-            with self.assertRaisesRegex(ValueError, "did not return ExtractedContent"):
-                process_notes("Notes")
             with patch("agents.intakes_agent.load_visuals", return_value=[("Page 1", {})]):
                 with self.assertRaisesRegex(ValueError, "Page 1"):
                     analyze_slide("notes.pdf")

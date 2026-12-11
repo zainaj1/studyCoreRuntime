@@ -1,6 +1,5 @@
 from strands import Agent
 
-from agents.intakes_agent import process_notes
 from agents.composition_agent import compose_notes
 
 
@@ -11,9 +10,9 @@ def create_orchestrator():
 
         Your responsibility is to coordinate specialist agents.
 
-        First, call process_notes to analyze the source material.
-
-        Then, call compose_notes using the extracted content.
+        Visual files have already been analyzed by analyze_slide.
+        Call compose_notes with the supplied notes and extracted visual content.
+        Preserve source IDs and flagged knowledge gaps.
 
         Return the completed study guide.
 
@@ -21,7 +20,6 @@ def create_orchestrator():
         tool is available.
         """,
         tools=[
-            process_notes,
             compose_notes
         ]
     )

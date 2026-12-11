@@ -17,10 +17,10 @@ Use a vision-capable model for the intake agent. `analyze_slide(path)` also work
 directly from Python. Run local loader tests with
 `.venv/bin/python -m unittest discover -s tests -v` from `app/agent`.
 
-Both `process_notes(notes)` and `analyze_slide(path)` return the Pydantic
+`analyze_slide(path)` returns the Pydantic
 `ExtractedContent` model from `models/structured_output.py`, with `concepts`,
-`knowledge_gaps`, and `suggested_visuals`. They request structured output from
-Strands and read `result.structured_output`. Visual results combine all pages or
+`knowledge_gaps`, and `suggested_visuals`. It requests structured output from
+Strands and reads `result.structured_output`. Visual results combine all pages or
 frames in order; each concept's `source_ids` identifies its file and page/frame
 (for example, `lecture.pdf#Page 2`). The runtime serializes these objects with
 `model_dump_json()` when passing them into the orchestrator's text prompt.
@@ -176,3 +176,20 @@ See AWS documentation for [profile regions and models](https://docs.aws.amazon.c
 [geographic inference authorization](https://docs.aws.amazon.com/bedrock/latest/userguide/geographic-cross-region-inference.html),
 and [global inference authorization](https://docs.aws.amazon.com/bedrock/latest/userguide/global-cross-region-inference.html).
 Local tests and synthesis do not verify live model access or organization policy.
+
+## Gateway tools
+
+Intake exposes only `analyze_slide(path)` and uses no Gateway tools. The entrypoint
+analyzes supplied files before orchestration; raw text notes go directly to
+`compose_notes` with any extracted visual content. Composition discovers all
+Gateway tool pages and keeps the IAM-authenticated MCP session open for the
+entire agent invocation. Tool names and schemas come from discovery.
+
+Set `GATEWAY_URL` to the deployed MCP endpoint and `GATEWAY_REGION` to its region
+(default `us-east-2`) in the environment or local `.env`. The caller needs
+`bedrock-agentcore:InvokeGateway` on that Gateway. Configuration is checked when
+composition connects, so importing the app and running intake do not require it.
+Document tools still require an authorized job; no job identity is invented by
+this integration. Hosted environment variables and IAM must be configured
+separately. Offline tests mock Gateway and model calls; they do not verify AWS
+access.

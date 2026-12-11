@@ -1,40 +1,7 @@
-from strands import Agent, tool
+from strands import Agent
 
 from models.structured_output import ExtractedContent
 from services.visual_files import load_visuals
-
-
-@tool
-def process_notes(notes: str) -> ExtractedContent:
-    """Extract concepts and knowledge gaps from raw lecture notes."""
-
-    agent = Agent(
-        system_prompt="""
-        You are an educational material analysis specialist.
-
-        Analyze the provided lecture notes and identify:
-        1. Main concepts
-        2. Important definitions
-        3. Relationships between concepts
-        4. Missing explanations
-        5. Concepts that would benefit from diagrams
-
-        Preserve the meaning of the source material.
-        Do not invent missing information.
-        Explicitly identify uncertainty.
-
-        Return concepts, knowledge_gaps, and suggested_visuals.
-        Give each concept a name, explanation, source_ids, and requires_research.
-        Preserve source IDs supplied in the notes; otherwise use "notes".
-        Set requires_research when the source does not adequately explain a concept.
-        """
-    )
-
-    result = agent(notes, structured_output_model=ExtractedContent)
-    extracted_content = result.structured_output
-    if not isinstance(extracted_content, ExtractedContent):
-        raise ValueError("Notes analysis did not return ExtractedContent")
-    return extracted_content
 
 
 def analyze_slide(image_path: str) -> ExtractedContent:
