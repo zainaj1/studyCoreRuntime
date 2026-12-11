@@ -5,6 +5,7 @@ from unittest.mock import MagicMock, patch
 
 from strands.types.collections import PaginatedList
 
+from studycore_runtime.agents.composition_agent import compose_notes
 from studycore_runtime.agents.document_agent import DOCUMENT_TOOLS, assemble_document
 from studycore_runtime.agents.review_agent import REVIEW_TOOLS, review_materials
 from studycore_runtime.runtime import invoke
@@ -13,6 +14,10 @@ from studycore_runtime.runtime import invoke
 class SpecialistTests(unittest.TestCase):
     def cases(self):
         return [
+            ('composition_agent', compose_notes, ('consolidated content for job-1',), frozenset({
+                'studycore-dev-read-artifact___read_artifact',
+                'studycore-dev-save-artifact___save_artifact',
+            })),
             ('review_agent', review_materials, ('job-1', 'consolidated content'), REVIEW_TOOLS),
             ('document_agent', assemble_document, ('job-1',), DOCUMENT_TOOLS),
         ]
@@ -35,7 +40,10 @@ class SpecialistTests(unittest.TestCase):
 
                     def run(prompt):
                         context.__exit__.assert_not_called()
-                        self.assertEqual(json.loads(prompt)['job_id'], 'job-1')
+                        if module == 'composition_agent':
+                            self.assertEqual(prompt, args[0])
+                        else:
+                            self.assertEqual(json.loads(prompt)['job_id'], 'job-1')
                         if fail:
                             raise RuntimeError('model failed')
                         return 'result'

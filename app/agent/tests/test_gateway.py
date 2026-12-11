@@ -1,5 +1,6 @@
 import os
 import unittest
+from types import SimpleNamespace
 from unittest.mock import MagicMock, call, patch
 
 from strands.types.collections import PaginatedList
@@ -61,7 +62,10 @@ class GatewayTests(unittest.TestCase):
             with self.subTest(fail=fail):
                 context = MagicMock()
                 client = context.__enter__.return_value
-                tools = [object()]
+                tools = [
+                    SimpleNamespace(tool_name='studycore-dev-read-artifact___read_artifact'),
+                    SimpleNamespace(tool_name='studycore-dev-save-artifact___save_artifact'),
+                ]
                 client.list_tools_sync.return_value = PaginatedList(tools, token=None)
 
                 def invoke(content):

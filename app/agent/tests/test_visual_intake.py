@@ -25,8 +25,9 @@ class VisualIntakeTests(unittest.TestCase):
         ])
         with patch("studycore_runtime.agents.intakes_agent.load_visuals", return_value=[
             ("Slide 1", first), ("Slide 2", second),
-        ]), patch("studycore_runtime.agents.intakes_agent.Agent", return_value=agent):
+        ]), patch("studycore_runtime.agents.intakes_agent.Agent", return_value=agent) as constructor:
             result = analyze_slide("lecture.pptx")
+        self.assertEqual(constructor.call_args.kwargs["tools"], [])
         self.assertIsInstance(result, ExtractedContent)
         self.assertEqual([concept.name for concept in result.concepts], ["First", "Second"])
         self.assertEqual([concept.source_ids for concept in result.concepts],

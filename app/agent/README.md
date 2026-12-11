@@ -181,8 +181,8 @@ Local tests and synthesis do not verify live model access or organization policy
 
 Intake exposes only `analyze_slide(path)` and uses no Gateway tools. The entrypoint
 analyzes supplied files before orchestration; raw text notes go directly to
-`compose_notes` with any extracted visual content. Composition discovers all
-Gateway tool pages and keeps the IAM-authenticated MCP session open for the
+`compose_notes` with any extracted visual content. Composition discovers and filters all
+Gateway tool pages to its exact `read_artifact` and `save_artifact` allowlist and keeps the IAM-authenticated MCP session open for the
 entire agent invocation. Tool names and schemas come from discovery.
 
 Set `GATEWAY_URL` to the deployed MCP endpoint and `GATEWAY_REGION` to its region
@@ -220,14 +220,17 @@ responsibility of the Gateway tools; a supplied ID is not authorization.
 
 | Agent | Registered Gateway tools |
 | --- | --- |
+| Intake (`analyze_slide`) | None; analyzes supplied image blocks |
+| Orchestrator | No Gateway tools; only `compose_notes`, `review_materials`, `assemble_document` |
+| Composition (`compose_notes`) | `studycore-dev-read-artifact___read_artifact`, `studycore-dev-save-artifact___save_artifact` |
 | Review (`review_materials`) | `studycore-dev-read-notes___read_notes`, `studycore-dev-read-slide___read_slide`, `studycore-dev-read-artifact___read_artifact` |
 | Document (`assemble_document`) | `studycore-dev-read-artifact___read_artifact`, `studycore-dev-generate-pdf___generate_pdf` |
 
 These are exact-name allowlists enforced before agent creation, not just prompt
 instructions. Discovery traverses all pages; missing required tools cause an
-explicit error. Other tools, including `save_artifact`, are not registered on
-these agents. Composition retains its existing discovered tools and owns saving
-and revisions. `generate_pdf` renders the saved `study_guide` artifact; Document
+explicit error. Review and Document cannot access `save_artifact`. Composition can only read
+and save artifacts; it owns saving and revisions and cannot read raw source
+notes/slides or generate PDFs. `generate_pdf` renders the saved `study_guide` artifact; Document
 cannot save changes. Review's `read_slide` returns metadata, not image pixels.
 
 The entrypoint still returns `study_guide` text, which can include the generated
