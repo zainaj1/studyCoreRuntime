@@ -15,7 +15,12 @@ def invoke(payload):
         raise ValueError("files must be a list of local file paths")
     if len(files) > 10:
         raise ValueError("At most 10 files may be supplied per request")
+    job_id = payload.get("job_id")
+    if job_id is not None and (not isinstance(job_id, str) or not job_id.strip()):
+        raise ValueError("job_id must be a nonempty string")
     prompt = payload.get("prompt", "")
+    if job_id is not None:
+        prompt += f"\n\nDocument workflow job_id: {job_id}"
 
     for index, path in enumerate(files, 1):
         extracted_content = analyze_slide(path)

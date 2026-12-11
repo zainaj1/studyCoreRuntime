@@ -5,7 +5,9 @@ from unittest.mock import MagicMock, call, patch
 from strands.types.collections import PaginatedList
 
 from studycore_runtime.agents.composition_agent import compose_notes
+from studycore_runtime.agents.document_agent import assemble_document
 from studycore_runtime.agents.orchestrator import create_orchestrator
+from studycore_runtime.agents.review_agent import review_materials
 from studycore_runtime.config import gateway_settings
 from studycore_runtime.tools.gateway_client import (
     create_gateway_client,
@@ -81,8 +83,8 @@ class GatewayTests(unittest.TestCase):
                 self.assertEqual(constructor.call_args.kwargs['tools'], tools)
                 context.__exit__.assert_called_once()
 
-    def test_orchestrator_only_delegates_to_composition(self):
+    def test_orchestrator_registers_specialists(self):
         with patch('studycore_runtime.agents.orchestrator.Agent') as constructor:
             create_orchestrator()
-        self.assertEqual(constructor.call_args.kwargs['tools'], [compose_notes])
+        self.assertEqual(constructor.call_args.kwargs['tools'], [compose_notes, review_materials, assemble_document])
         self.assertNotIn('process_notes', constructor.call_args.kwargs['system_prompt'])

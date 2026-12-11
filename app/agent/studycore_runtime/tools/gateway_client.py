@@ -14,7 +14,9 @@ def create_gateway_client() -> MCPClient:
         )
     )
 
-def list_gateway_tools(client: MCPClient) -> list:
+def list_gateway_tools(
+    client: MCPClient, *, allowed_names: frozenset[str] | None = None,
+) -> list:
     """Discover every page while the caller keeps the MCP session open."""
     tools = []
     token = None
@@ -24,7 +26,13 @@ def list_gateway_tools(client: MCPClient) -> list:
         tools.extend(page)
         token = page.pagination_token
         if not token:
-            return tools
+            if allowed_names is None:
+                return tools
+            selected = [tool for tool in tools if tool.tool_name in allowed_names]
+            missing = allowed_names - {tool.tool_name for tool in selected}
+            if missing:
+                raise ValueError("Gateway is missing required tools: " + ", ".join(sorted(missing)))
+            return selected
         if token in seen_tokens:
             raise RuntimeError("Gateway tool discovery repeated a pagination token")
         seen_tokens.add(token)

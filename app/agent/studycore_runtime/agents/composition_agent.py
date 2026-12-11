@@ -30,6 +30,10 @@ def compose_notes(content: str) -> str:
 
             Distinguish source material from supplementary information.
             Do not invent citations.
+            When given a job_id for a document workflow, use save_artifact to save
+            the consolidated study_guide before returning it for review. Apply
+            review corrections and save the revised artifact when requested.
+            Never invent job identifiers or claim a failed save succeeded.
             """
         )
 

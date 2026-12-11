@@ -202,3 +202,34 @@ use imports such as `from studycore_runtime.runtime import invoke`.
 `main.py` remains the AgentCore CodeZip entrypoint. From this directory, run
 `uv sync --frozen` and `.venv/bin/python -m unittest discover -s tests -v`.
 Select this directory's `.venv/bin/python` as the editor interpreter.
+
+## Review and document agents
+
+The orchestrator now registers `compose_notes`, `review_materials`, and
+`assemble_document`. For the saved-document workflow, supply an approved job:
+
+```json
+{"prompt": "Create and verify my study guide, then generate its PDF", "job_id": "test-job"}
+```
+
+The orchestrator is instructed to compose and save, review, request and save
+corrections if needed, and generate the PDF after review passes. This ordering is
+model-directed, not a deterministic review approval gate. Without `job_id`, the
+existing text-guide workflow remains available. Job authorization remains the
+responsibility of the Gateway tools; a supplied ID is not authorization.
+
+| Agent | Registered Gateway tools |
+| --- | --- |
+| Review (`review_materials`) | `studycore-dev-read-notes___read_notes`, `studycore-dev-read-slide___read_slide`, `studycore-dev-read-artifact___read_artifact` |
+| Document (`assemble_document`) | `studycore-dev-read-artifact___read_artifact`, `studycore-dev-generate-pdf___generate_pdf` |
+
+These are exact-name allowlists enforced before agent creation, not just prompt
+instructions. Discovery traverses all pages; missing required tools cause an
+explicit error. Other tools, including `save_artifact`, are not registered on
+these agents. Composition retains its existing discovered tools and owns saving
+and revisions. `generate_pdf` renders the saved `study_guide` artifact; Document
+cannot save changes. Review's `read_slide` returns metadata, not image pixels.
+
+The entrypoint still returns `study_guide` text, which can include the generated
+PDF reference. Offline tests verify registration and session lifetime; live
+Gateway calls and model-directed workflow completion require deployed testing.
