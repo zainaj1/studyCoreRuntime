@@ -5,8 +5,8 @@
   "runtimes": [
     {
       "name": "agent",
-      "build": "CodeZip",
       "modelProvider": "Bedrock",
+      "build": "CodeZip",
       "entrypoint": "main.py",
       "codeLocation": "app/agent",
       "runtimeVersion": "PYTHON_3_14",
@@ -35,5 +35,13 @@
         }
       ]
     }
-  ]
+  ],
+  "knowledgeBases": [],
+  "credentials": [],
+  "evaluators": [],
+  "onlineEvalConfigs": [],
+  "agentCoreGateways": [],
+  "policyEngines": [],
+  "configBundles": [],
+  "harnesses": []
 }

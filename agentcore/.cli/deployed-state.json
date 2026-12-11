@@ -1,7 +1,7 @@
 {
   "targets": {
     "default": {
-      "stackArn": "arn:aws:cloudformation:us-east-2:020502037907:stack/AgentCore-studyCoreRuntime-default/f3a914f0-f3e9-11f1-bbc7-06c91d101fbf",
+      "stackArn": "arn:aws:cloudformation:us-east-2:437616925098:stack/AgentCore-studyCoreRuntime-default/ab9dcc10-f4fb-11f1-a964-0651ae3222a5",
       "resources": {
         "credentials": {}
       }
