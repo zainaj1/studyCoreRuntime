@@ -16,6 +16,9 @@ def analyze_slide(image_path: str) -> ExtractedContent:
         Extract visible text, diagrams, labels, relationships,
         formulas and important concepts.
 
+        Describe diagrams precisely in suggested_visuals: nodes, labels, arrows,
+        relationships, axes, units and any readable numeric values. Recommend
+        clean redraws or new explanatory diagrams; never recommend pasting slides.
         Flag anything that is unreadable.
         Do not guess missing labels.
 

@@ -1,5 +1,162 @@
 {
   "$defs": {
+    "ChartValue": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "maxLength": 30,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "value": {
+          "maximum": 1000000000000.0,
+          "minimum": -1000000000000.0,
+          "title": "Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "label",
+        "value"
+      ],
+      "title": "ChartValue",
+      "type": "object"
+    },
+    "Diagram": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "flowchart",
+            "bar",
+            "line"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "caption": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Caption",
+          "type": "string"
+        },
+        "source_ids": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 30,
+          "minItems": 1,
+          "title": "Source Ids",
+          "type": "array"
+        },
+        "nodes": {
+          "items": {
+            "$ref": "#/$defs/DiagramNode"
+          },
+          "maxItems": 12,
+          "title": "Nodes",
+          "type": "array"
+        },
+        "edges": {
+          "items": {
+            "$ref": "#/$defs/DiagramEdge"
+          },
+          "maxItems": 20,
+          "title": "Edges",
+          "type": "array"
+        },
+        "values": {
+          "items": {
+            "$ref": "#/$defs/ChartValue"
+          },
+          "maxItems": 12,
+          "title": "Values",
+          "type": "array"
+        },
+        "y_label": {
+          "default": "",
+          "maxLength": 60,
+          "title": "Y Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "title",
+        "caption",
+        "source_ids"
+      ],
+      "title": "Diagram",
+      "type": "object"
+    },
+    "DiagramEdge": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "label": {
+          "default": "",
+          "maxLength": 40,
+          "title": "Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "target"
+      ],
+      "title": "DiagramEdge",
+      "type": "object"
+    },
+    "DiagramNode": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "x": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Y",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "x",
+        "y"
+      ],
+      "title": "DiagramNode",
+      "type": "object"
+    },
     "GuideTable": {
       "additionalProperties": false,
       "properties": {
@@ -117,6 +274,14 @@
           "maxLength": 10000,
           "title": "Summary",
           "type": "string"
+        },
+        "diagrams": {
+          "items": {
+            "$ref": "#/$defs/Diagram"
+          },
+          "maxItems": 5,
+          "title": "Diagrams",
+          "type": "array"
         },
         "visuals": {
           "items": {

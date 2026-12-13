@@ -22,17 +22,31 @@ class ModelCallLimit(HookProvider):
             raise RuntimeError("Model call budget exceeded")
 
 
-def create_agent(max_model_calls=12, *, vision=False, **kwargs):
-    model_id = os.environ["BEDROCK_MODEL_ID"]
-    if vision:
-        model_id = os.environ.get("BEDROCK_VISION_MODEL_ID", model_id)
+# Role overrides take precedence over the legacy all-role override.
+MODEL_DEFAULTS = {
+    "orchestrator": ("us.anthropic.claude-haiku-4-5-20251001-v1:0", 2048),
+    "vision": ("us.anthropic.claude-sonnet-4-6", 4096),
+    "composition": ("us.anthropic.claude-sonnet-4-6", 8192),
+    "diagram": ("us.anthropic.claude-sonnet-4-6", 4096),
+    "review": ("us.anthropic.claude-haiku-4-5-20251001-v1:0", 4096),
+}
+
+
+def create_agent(max_model_calls=12, *, vision=False, role="orchestrator", **kwargs):
+    role = "vision" if vision else role
+    default, max_tokens = MODEL_DEFAULTS[role]
+    model_id = (
+        os.getenv(f"BEDROCK_{role.upper()}_MODEL_ID")
+        or os.getenv("BEDROCK_MODEL_ID")
+        or default
+    )
     return Agent(
         model=BedrockModel(
             model_id=model_id,
             boto_session=boto3.Session(
                 region_name=os.environ.get("AWS_REGION", "us-east-2")
             ),
-            max_tokens=8192,
+            max_tokens=max_tokens,
         ),
         callback_handler=None,
         # A model may request several tools at once; keep save/review/render ordered.

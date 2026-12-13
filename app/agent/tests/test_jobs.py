@@ -192,7 +192,7 @@ class BoundGatewayTests(unittest.TestCase):
         self.assertEqual(gateway.sources, [source])
         self.assertEqual(
             gateway.call.call_args_list[1].kwargs,
-            {"source_id": SOURCE, "etag": "etag", "version_id": "version"},
+            {"source_id": SOURCE, "file_name": SOURCE + ".txt", "etag": "etag", "version_id": "version"},
         )
 
     def test_visual_ticket_rejects_redirect_target_before_network(self):

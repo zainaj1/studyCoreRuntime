@@ -4,11 +4,13 @@ from strands import tool
 
 from studycore_runtime.agents.common import create_agent
 from studycore_runtime.agents.composition_agent import compose_notes
+from studycore_runtime.agents.diagram_agent import DiagramBuilder
 from studycore_runtime.agents.document_agent import assemble_document
 from studycore_runtime.agents.review_agent import review_materials
 from studycore_runtime.services.job_intake import intake_job
 from studycore_runtime.tools.gateway_client import create_gateway_client
 from studycore_runtime.tools.job_gateway import JobGateway
+from studycore_runtime.tools.web_research import WebResearch
 
 
 class JobWorkflow:
@@ -19,6 +21,8 @@ class JobWorkflow:
         self.approved = False
         self.artifact = None
         self.revisions = 0
+        self.research = WebResearch()
+        self.diagrams = DiagramBuilder()
 
     def intake(self):
         if self.extracted is None:
@@ -33,7 +37,13 @@ class JobWorkflow:
         self.revisions += 1
         self.approved = False
         self.guide = None
-        self.guide = compose_notes(self.gateway, self.extracted, instructions)
+        self.guide = compose_notes(
+            self.gateway,
+            self.extracted,
+            instructions,
+            research=self.research,
+            diagrams=self.diagrams,
+        )
         return {"status": "saved"}
 
     def review(self):

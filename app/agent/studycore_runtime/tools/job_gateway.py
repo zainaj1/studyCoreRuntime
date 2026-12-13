@@ -58,7 +58,7 @@ class JobGateway:
         if key is not None and (
             not isinstance(key, str)
             or not key.startswith(self.job.prefix)
-            or ".." in key
+            or any(part in {".", ".."} for part in key.split("/"))
             or "\\" in key
         ):
             raise RuntimeError("Tool returned an invalid artifact key")

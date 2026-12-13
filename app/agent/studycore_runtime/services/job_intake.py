@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import tempfile
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -76,9 +77,11 @@ def intake_job(gateway):
         if str(UUID(source_id)) != source_id or source_id in seen:
             raise ValueError("Invalid or duplicate source ID")
         seen.add(source_id)
-        extension = source["file_name"].rsplit(".", 1)[-1]
+        extension = source["file_name"].rsplit(".", 1)[-1].lower()
         if (
-            source["file_name"] != f"{source_id}.{extension}"
+            not re.fullmatch(
+                r"[A-Za-z0-9][A-Za-z0-9_. ()-]{0,127}", source["file_name"]
+            )
             or extension not in TYPES
             or source["content_type"] != TYPES[extension]
             or not source["etag"]
@@ -88,6 +91,7 @@ def intake_job(gateway):
             raise ValueError("Invalid source metadata")
         args = {
             "source_id": source_id,
+            "file_name": source["file_name"],
             "etag": source["etag"],
             "version_id": source.get("version_id", ""),
         }

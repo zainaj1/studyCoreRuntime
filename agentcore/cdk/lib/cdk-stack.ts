@@ -28,12 +28,22 @@ export class AgentCoreStack extends Stack {
     agent.addEnvironmentVariable('GATEWAY_REGION', 'us-east-2');
     agent.addEnvironmentVariable('DOCUMENTS_BUCKET', 'studycore-dev-storage-documents7e5b2978-vj9xxmdyvi4y');
     agent.addEnvironmentVariable('TOOL_TARGET_PREFIX', 'studycore-dev');
-    // Keep the deployed model explicit; select a vision-capable model/profile with account access.
-    const modelId = process.env.BEDROCK_MODEL_ID;
-    if (!modelId) throw new Error('Set BEDROCK_MODEL_ID before synthesis or deployment');
-    agent.addEnvironmentVariable('BEDROCK_MODEL_ID', modelId);
-    const visionModelId = process.env.BEDROCK_VISION_MODEL_ID || modelId;
-    agent.addEnvironmentVariable('BEDROCK_VISION_MODEL_ID', visionModelId);
+    const defaults: Record<string, string> = {
+      ORCHESTRATOR: 'us.anthropic.claude-haiku-4-5-20251001-v1:0',
+      VISION: 'us.anthropic.claude-sonnet-4-6',
+      COMPOSITION: 'us.anthropic.claude-sonnet-4-6',
+      DIAGRAM: 'us.anthropic.claude-sonnet-4-6',
+      REVIEW: 'us.anthropic.claude-haiku-4-5-20251001-v1:0',
+    };
+    for (const [role, fallback] of Object.entries(defaults)) {
+      const key = `BEDROCK_${role}_MODEL_ID`;
+      const model = process.env[key] || process.env.BEDROCK_MODEL_ID || fallback;
+      agent.addEnvironmentVariable(key, model);
+    }
+    agent.addToRolePolicy(new PolicyStatement({
+      actions: ['bedrock-agentcore:InvokeWebSearch'],
+      resources: [`arn:${this.partition}:bedrock-agentcore:${this.region}:aws:tool/web-search.v1`],
+    }));
 
     const jobArn = 'arn:aws:s3:::studycore-dev-storage-documents7e5b2978-vj9xxmdyvi4y/users/*/jobs/*';
     agent.addToRolePolicy(new PolicyStatement({
