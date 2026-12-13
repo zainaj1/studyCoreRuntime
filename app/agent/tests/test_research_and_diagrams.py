@@ -3,9 +3,6 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-import boto3
-from botocore.stub import Stubber
-
 from studycore_runtime.agents.common import MODEL_DEFAULTS, create_agent
 from studycore_runtime.agents.composition_agent import compose_notes
 from studycore_runtime.agents.diagram_agent import DiagramBuilder
@@ -14,60 +11,72 @@ from studycore_runtime.tools.web_research import WebResearch
 
 
 class ResearchTests(unittest.TestCase):
-    def test_sdk_contract_cache_bounds_and_citations(self):
-        client = boto3.client(
-            "bedrock-agentcore",
-            region_name="us-east-2",
-            aws_access_key_id="test",
-            aws_secret_access_key="test",
+    def test_gateway_cache_bounds_and_citations(self):
+        search = MagicMock(
+            return_value=[
+                {
+                    "title": "Photosynthesis",
+                    "url": "https://example.edu/photosynthesis",
+                    "text": "Plants convert light energy.",
+                }
+            ]
         )
-        research = WebResearch(limit=1)
-        research.client = client
-        with Stubber(client) as stub:
-            stub.add_response(
-                "invoke_web_search",
-                {
-                    "results": [
-                        {
-                            "title": "Photosynthesis",
-                            "url": "https://example.edu/photosynthesis",
-                            "text": "Plants convert light energy.",
-                        },
-                    ]
-                },
-                {
-                    "webSearchId": "web-search.v1",
-                    "searchQuery": "photosynthesis",
-                    "maxResults": 5,
-                },
-            )
-            result = research.search("photosynthesis")
-            self.assertEqual(
-                result["results"][0]["url"], "https://example.edu/photosynthesis"
-            )
-            self.assertIs(result, research.search(" photosynthesis "))
-            with self.assertRaises(RuntimeError):
-                research.search("another topic")
-            self.assertEqual(research.evidence(), [result])
-            stub.assert_no_pending_responses()
+        research = WebResearch(limit=1, search_fn=search)
+        result = research.search("photosynthesis")
+        self.assertEqual(
+            result["results"][0]["url"], "https://example.edu/photosynthesis"
+        )
+        self.assertEqual(result, research.search(" photosynthesis "))
+        search.assert_called_once_with(query="photosynthesis", max_results=5)
+        self.assertTrue(research.search("another topic")["budget_exhausted"])
+        self.assertEqual(research.attempts, 1)
+        result["results"].clear()
+        self.assertTrue(research.evidence()[0]["results"])
         for invalid in ("", "x" * 201):
             with self.assertRaises(ValueError):
                 research.search(invalid)
 
+    def test_search_failure_is_bounded_and_sanitized(self):
+        search = MagicMock(side_effect=RuntimeError("PRIVATE ERROR"))
+        research = WebResearch(search_fn=search)
+        with self.assertLogs(
+            "studycore_runtime.tools.web_research", level="WARNING"
+        ) as logs:
+            result = research.search("topic")
+        self.assertTrue(result["unavailable"])
+        self.assertNotIn("PRIVATE", str(result) + str(logs.output))
+        self.assertEqual(result, research.search("topic"))
+        search.assert_called_once()
+
+    def test_malformed_search_entries_do_not_poison_job(self):
+        search = MagicMock(
+            return_value=[
+                None,
+                {"url": "https://[invalid"},
+                {"url": "javascript:alert(1)"},
+                {"url": "https://user:secret@example.com"},
+                {"url": "https://example.edu", "title": "A\x00B", "text": "é" * 2000},
+            ]
+        )
+        result = WebResearch(search_fn=search).search("topic")["results"]
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["title"], "AB")
+        self.assertEqual(len(result[0]["text"].encode()), 1500)
+
     def test_research_evidence_reaches_review_and_is_saved(self):
         gateway = MagicMock()
         gateway.call.return_value = {"status": "saved"}
-        research = WebResearch()
-        research.client = MagicMock()
-        research.client.invoke_web_search.return_value = {
-            "results": [
-                {
-                    "title": "Reference",
-                    "url": "https://example.edu",
-                    "text": "Evidence",
-                },
-            ]
-        }
+        research = WebResearch(
+            search_fn=MagicMock(
+                return_value=[
+                    {
+                        "title": "Reference",
+                        "url": "https://example.edu",
+                        "text": "Evidence",
+                    }
+                ]
+            )
+        )
         extracted = {"sources": []}
 
         def factory(**kwargs):
@@ -85,7 +94,7 @@ class ResearchTests(unittest.TestCase):
             side_effect=factory,
         ):
             compose_notes(gateway, extracted, research=research)
-        self.assertEqual(extracted["research"], research.evidence())
+        self.assertEqual(extracted, {"sources": []})
         self.assertEqual(
             gateway.call.call_args_list[0].kwargs["artifact_type"], "research"
         )
@@ -133,5 +142,70 @@ class ResearchTests(unittest.TestCase):
             tool("Draw the process")
             agent.assert_called_once()
             self.assertEqual(agent.call_args.kwargs["role"], "diagram")
-            with self.assertRaises(RuntimeError):
-                tool("Draw a different process")
+            self.assertTrue(tool("Draw a different process")["budget_exhausted"])
+            agent.assert_called_once()
+
+
+class CompositionEvidenceTests(unittest.TestCase):
+    def test_default_gateway_search_and_diagrams_see_fresh_evidence(self):
+        gateway = MagicMock()
+        gateway.search_web.return_value = [
+            {"url": "https://example.edu", "text": "Evidence"}
+        ]
+        gateway.call.return_value = {"status": "saved"}
+        extracted = {"sources": [{"source_id": "source"}]}
+        diagrams = MagicMock()
+        snapshots = []
+
+        def diagram_tool(evidence):
+            def create_diagram(description: str):
+                snapshots.append(evidence["research"])
+
+            return create_diagram
+
+        diagrams.as_tool.side_effect = diagram_tool
+
+        def factory(**kwargs):
+            def run(_):
+                tools = {fn.__name__: fn for fn in kwargs["tools"]}
+                tools["research_web"]("topic")
+                tools["create_diagram"]("Draw evidence")
+                tools["save_guide"](
+                    {"title": "Guide", "sections": [{"heading": "Topic"}]}
+                )
+
+            return run
+
+        with patch(
+            "studycore_runtime.agents.composition_agent.create_agent",
+            side_effect=factory,
+        ):
+            compose_notes(gateway, extracted, diagrams=diagrams)
+        gateway.search_web.assert_called_once_with(query="topic", max_results=5)
+        self.assertTrue(snapshots[0][0]["results"])
+        self.assertEqual(extracted, {"sources": [{"source_id": "source"}]})
+
+    def test_exhausted_budget_does_not_prevent_save(self):
+        gateway = MagicMock()
+        gateway.call.return_value = {"status": "saved"}
+        research = WebResearch(limit=0, search_fn=gateway.search_web)
+
+        def factory(**kwargs):
+            def run(_):
+                tools = {fn.__name__: fn for fn in kwargs["tools"]}
+                self.assertTrue(tools["research_web"]("topic")["budget_exhausted"])
+                tools["save_guide"](
+                    {"title": "Guide", "sections": [{"heading": "Topic"}]}
+                )
+
+            return run
+
+        with patch(
+            "studycore_runtime.agents.composition_agent.create_agent",
+            side_effect=factory,
+        ):
+            self.assertEqual(
+                compose_notes(gateway, {"sources": []}, research=research)["title"],
+                "Guide",
+            )
+        gateway.search_web.assert_not_called()

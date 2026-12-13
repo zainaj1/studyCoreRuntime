@@ -40,10 +40,10 @@ export class AgentCoreStack extends Stack {
       const model = process.env[key] || process.env.BEDROCK_MODEL_ID || fallback;
       agent.addEnvironmentVariable(key, model);
     }
-    agent.addToRolePolicy(new PolicyStatement({
-      actions: ['bedrock-agentcore:InvokeWebSearch'],
-      resources: [`arn:${this.partition}:bedrock-agentcore:${this.region}:aws:tool/web-search.v1`],
-    }));
+    agent.addEnvironmentVariable(
+      'WEB_SEARCH_TOOL_NAME',
+      process.env.WEB_SEARCH_TOOL_NAME || 'target-web-search-keu7ew___WebSearch',
+    );
 
     const jobArn = 'arn:aws:s3:::studycore-dev-storage-documents7e5b2978-vj9xxmdyvi4y/users/*/jobs/*';
     agent.addToRolePolicy(new PolicyStatement({

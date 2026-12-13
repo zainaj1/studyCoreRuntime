@@ -65,3 +65,87 @@ class GatewayTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "pagination token"):
             list_gateway_tools(client)
         self.assertEqual(client.list_tools_sync.call_count, 2)
+
+
+class SearchGatewayTests(unittest.TestCase):
+    def gateway(self, include_search=True):
+        from types import SimpleNamespace
+
+        from studycore_runtime.services.job_status import JobContext
+        from studycore_runtime.tools.job_gateway import OPERATIONS, JobGateway
+
+        names = [
+            SimpleNamespace(
+                tool_name=f"studycore-dev-{name.replace('_', '-')}___{name}"
+            )
+            for name in OPERATIONS
+        ]
+        if include_search:
+            names.append(
+                SimpleNamespace(
+                    tool_name="target-web-search-keu7ew___WebSearch",
+                    tool_spec={
+                        "inputSchema": {
+                            "json": {
+                                "properties": {
+                                    "query": {"type": "string"},
+                                    "maxResults": {"type": "integer"},
+                                },
+                                "required": ["query"],
+                            }
+                        }
+                    },
+                )
+            )
+        client = MagicMock()
+        client.list_tools_sync.return_value = PaginatedList(names, token=None)
+        return JobGateway(
+            client,
+            JobContext(
+                "00000000-0000-0000-0000-000000000001",
+                "00000000-0000-0000-0000-000000000002",
+            ),
+        ), client
+
+    def test_search_uses_exact_name_without_identity(self):
+        import json
+
+        for field in ("structuredContent", "content"):
+            gateway, client = self.gateway()
+            body = {
+                "results": [
+                    {"url": "https://example.edu", "title": "Title", "text": "Text"}
+                ]
+            }
+            client.call_tool_sync.return_value = {
+                "status": "success",
+                field: body
+                if field == "structuredContent"
+                else [{"text": json.dumps(body)}],
+            }
+            self.assertEqual(gateway.search_web("topic"), body["results"])
+            args = client.call_tool_sync.call_args.args
+            self.assertEqual(args[1], "target-web-search-keu7ew___WebSearch")
+            self.assertEqual(args[2], {"query": "topic", "maxResults": 5})
+
+    def test_search_rejects_tool_error_and_malformed_result(self):
+        gateway, client = self.gateway()
+        for response in (
+            {"status": "error", "content": [{"text": "private"}]},
+            {"status": "success", "isError": True},
+            {"status": "success", "structuredContent": {"error": "private"}},
+            {"status": "success", "structuredContent": {"results": "invalid"}},
+            {"status": "success", "content": [{"text": "not JSON"}]},
+        ):
+            client.call_tool_sync.return_value = response
+            with self.assertRaises(RuntimeError) as error:
+                gateway.search_web("topic")
+            self.assertNotIn("private", str(error.exception))
+        with self.assertRaises(ValueError):
+            gateway.search_web("topic", 26)
+
+    def test_missing_optional_connector_does_not_break_document_tools(self):
+        gateway, client = self.gateway(False)
+        with self.assertRaisesRegex(RuntimeError, "unavailable"):
+            gateway.search_web("topic")
+        client.call_tool_sync.assert_not_called()

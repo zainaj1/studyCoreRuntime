@@ -32,15 +32,38 @@ legacy `BEDROCK_MODEL_ID` overrides roles without a specific setting. US inferen
 profiles keep model routing within the US. Verify model access in your account before
 deployment. See `app/agent/.env.example` for the exact IDs.
 
-The writer uses AWS managed [AgentCore Web Search](https://docs.aws.amazon.com/bedrock-agentcore/latest/APIReference/API_InvokeWebSearch.html)
-through the SDK, with no extra research agent or search API key. It searches knowledge
-gaps on demand, with at most four distinct attempts and five results per query per
-job (shared across revisions). Repeated queries are cached. Exact URLs and bounded
-text excerpts are saved in `intermediate/research.json` and supplied to the reviewer.
-Failures leave gaps explicit rather than inventing evidence. The runtime role needs
-`bedrock-agentcore:InvokeWebSearch` on the regional AWS-owned `tool/web-search.v1` ARN;
-CDK now supplies that permission. Search is lazy, so jobs needing no research make
-no search calls. Search results are treated as evidence, never instructions.
+The writer uses AWS managed Web Search through the existing IAM-authenticated
+AgentCore Gateway connector. Target `3DDW2YYQTF` exposes
+`target-web-search-keu7ew___WebSearch` (connector `web-search` version `1.3.0`),
+with required string `query` and optional integer `maxResults`. Override the exact
+name with `WEB_SEARCH_TOOL_NAME`; discovery validates its input schema. The trusted
+`JobGateway.search_web` adapter invokes the MCP client without adding user/job IDs
+and handles structured results or a JSON text envelope. Document tools remain
+separately allowlisted and bound to the job.
+
+Research allows four distinct attempts and five results per query per job, shared
+across revisions. Repeated queries, including failures, are cached. It validates
+URLs and bounds/sanitizes excerpts, preserving URLs exactly for citations. Budget
+exhaustion or service errors return explicit unresolved-gap results; they do not
+fabricate evidence or prevent composing a guide from the uploaded sources. Evidence
+is saved in `intermediate/research.json` and supplied to diagrams and review via
+fresh copies. The original extraction is never mutated across revisions.
+
+The Gateway role, not the runtime role, needs `bedrock-agentcore:InvokeWebSearch`
+on the regional AWS-owned `tool/web-search.v1` ARN. Tools CDK manages that permission
+when `web_search_enabled=true`; the existing connector remains manually managed.
+Runtime needs only its existing `InvokeGateway` permission for research.
+
+If the orchestrator returns early, the application completes remaining stages,
+without bypassing review or exceeding three compositions. After the third rejection
+it fails rather than rendering unapproved content. Terminal incomplete-workflow logs
+record approval, artifact/guide presence, composition count and search attempts.
+`generation_failed` emits one exception traceback and records the failed job status.
+Revisions receive the previous guide and the exact review issues, without relying
+on an orchestrator paraphrase. Composition is scoped to the lesson and recovers
+once from an output-token limit with a compact save; diagram budget exhaustion is
+nonfatal. Review blocks factual/evidence problems without demanding unrelated
+advanced enrichment.
 
 A bounded diagram specialist generates flowcharts and bar/line chart specifications
 from source evidence; the PDF tool renders vectors directly. Suggested visuals from
@@ -51,16 +74,15 @@ job are shared across revisions. Diagram models and the study-guide schema must
 remain synchronized with `studyCoreTools/shared/diagrams.py` and its generated schema.
 
 Deploy tools (including refreshed read tool schemas and PDF renderer), the document
-Lambda, then runtime and backend/frontend together. The upload route must target the
+Lambda, then runtime; use the matching local backend/frontend code. The upload route must target the
 maintained document Lambda; older UUID-renaming functions cannot preserve filenames.
 Existing UUID-named sources still work, but their original names cannot be recovered.
 Live access checks passed on December 13, 2026 using `--profile studycore-admin`
 in `us-east-2`: both selected US inference profiles were ACTIVE, minimal Converse
 requests to Haiku 4.5 and Sonnet 4.6 completed, and `InvokeWebSearch` returned a
-ranked source URL. These checks used the administrator identity, not the runtime
-execution role; the new configuration and IAM policy still require deployment.
+ranked source URL. Those initial checks used the administrator identity. See the deployment record
+below for Gateway and runtime verification.
 The default CLI profile was expired; use the explicit `studycore-admin` profile.
-No new deployment is recorded below.
 
 To rebuild and deploy this existing development runtime:
 
@@ -78,6 +100,41 @@ node node_modules/aws-cdk/bin/cdk --app cdk.out deploy AgentCore-studyCoreRuntim
 The explicit CDK executable avoids the project's own `cdk` package binary, which
 only synthesizes templates. Verify `DEFAULT` points to the resulting runtime
 version and reports `READY` before starting a new job.
+
+### Gateway research deployment — December 13, 2026
+
+Updated the six tool Lambdas, Gateway schemas/role, document and invocation Lambdas,
+and runtime stack in `us-east-2`. Runtime `studyCoreRuntime_default_agent-s80DtPH69j`
+version **8** is `READY` on `DEFAULT`. Frontend/backend remain local.
+The existing search connector was retained; a live MCP search through
+`JobGateway.search_web` returned five results, and repeating the query reused the
+per-job cache. Runtime direct search permission was removed.
+
+Offline validation: 65 runtime tests and 131 tooling tests passed (one separate live
+tool test skipped), runtime CDK TypeScript build passed, and deployment diffs showed
+no resource replacements. CDK's initial ZIP upload failed with `write ERANGE` before
+any stack change; uploading the identical asset with AWS CLI and retrying CDK
+completed the deployment.
+
+Live debugging identified old `single_user_dev` settings on all six tool Lambdas;
+these were updated to runtime authorization with job-scoped S3 permissions.
+Reader policies now cover case-preserving filename extensions such as `.PNG`.
+The next test successfully researched through Gateway but exposed token-limit
+failures and review scope expansion. Version 8 adds bounded compact-output
+recovery, optional diagram-budget handling, exact revision feedback, and scoped
+review criteria. No review approval requirement was removed.
+
+End-to-end job `c5f0f15d-ca11-4bf2-ac15-5ea1fdc33ce7` completed on version 8 in
+about 110 seconds using the local backend and synthetic TXT/PNG uploads. Original
+filenames were retained, including spaces, parentheses and uppercase `.PNG`.
+Saved evidence contains 2 searches / 10 results; the guide contains 2 generated
+vector diagrams and no slide images. PDF download succeeded; duplicate upload
+returned 409, duplicate submission 202, late upload 409, and another user received
+404. PDF inspection found no embedded raster images.
+The PDF Lambda was subsequently updated to render scientific subscripts/superscripts,
+space colliding nodes, and use numbered edge-label legends. Rerendering this same
+approved guide through Gateway returned an 18,107-byte PDF identical to the locally
+rendered and visually inspected output, without another model generation.
 
 ### Verified deployment — December 12, 2026
 

@@ -102,7 +102,7 @@ class StatusTests(unittest.TestCase):
             runtime.invoke({"userId": JOB.user_id, "jobId": JOB.job_id})
             self.assertEqual(thread.call_count, 1)
 
-    def test_failed_work_records_safe_error_and_releases_async_task(self):
+    def test_failed_work_records_traceback_and_releases_async_task(self):
         store = MagicMock()
         with (
             patch.object(
@@ -115,7 +115,8 @@ class StatusTests(unittest.TestCase):
         store.fail.assert_called_once()
         store.complete.assert_not_called()
         complete.assert_called_once_with(7)
-        self.assertNotIn("private source", str(logs.output))
+        self.assertIn("Traceback (most recent call last)", str(logs.output))
+        self.assertEqual(len(logs.output), 1)
 
     def test_strict_payload_rejects_prompts_files_and_non_uuid_identity(self):
         with patch.object(runtime, "JobStatusStore") as store:
@@ -192,7 +193,12 @@ class BoundGatewayTests(unittest.TestCase):
         self.assertEqual(gateway.sources, [source])
         self.assertEqual(
             gateway.call.call_args_list[1].kwargs,
-            {"source_id": SOURCE, "file_name": SOURCE + ".txt", "etag": "etag", "version_id": "version"},
+            {
+                "source_id": SOURCE,
+                "file_name": SOURCE + ".txt",
+                "etag": "etag",
+                "version_id": "version",
+            },
         )
 
     def test_visual_ticket_rejects_redirect_target_before_network(self):

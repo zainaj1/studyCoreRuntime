@@ -1,5 +1,6 @@
 """Translate source evidence into a bounded, editable vector diagram specification."""
 
+import hashlib
 import json
 
 from strands import tool
@@ -24,10 +25,17 @@ class DiagramBuilder:
                 raise ValueError(
                     "Diagram description must contain 1 to 2000 characters"
                 )
-            if description in self.cache:
-                return self.cache[description]
+            evidence_key = hashlib.sha256(
+                json.dumps(extracted, sort_keys=True).encode()
+            ).hexdigest()
+            cache_key = (description, evidence_key)
+            if cache_key in self.cache:
+                return self.cache[cache_key]
             if self.remaining <= 0:
-                raise RuntimeError("Diagram budget exhausted")
+                return {
+                    "budget_exhausted": True,
+                    "note": "Reuse an existing diagram or omit this optional visual; continue saving the guide.",
+                }
             self.remaining -= 1
             agent = create_agent(
                 role="diagram",
@@ -54,7 +62,7 @@ class DiagramBuilder:
                     "Diagram generation did not return a valid specification"
                 )
             diagram = result.structured_output.model_dump()
-            self.cache[description] = diagram
+            self.cache[cache_key] = diagram
             return diagram
 
         return create_diagram

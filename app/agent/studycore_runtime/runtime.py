@@ -16,8 +16,10 @@ def _work(job, store, task_id):
     try:
         store.complete(run_job(job))
     except Exception as exc:  # noqa: BLE001 - terminal job boundary
-        logger.error(
-            "generation_failed job_id=%s error_type=%s", job.job_id, type(exc).__name__
+        logger.exception(
+            "generation_failed job_id=%s error_type=%s",
+            job.job_id,
+            type(exc).__name__,
         )
         try:
             store.fail()

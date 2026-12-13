@@ -23,6 +23,14 @@ def review_materials(extracted, guide):
             "Check diagrams against extracted labels, arrows, values and units; reject slide images. "
             "Verify web claims against the retained research results and exact source URLs. "
             "Allow clearly labeled unresolved gaps without invented answers. "
+            "Match the depth and scope of the uploaded lesson. Only report blocking factual "
+            "errors, unsupported claims, missing central source concepts, invalid citations, "
+            "or misleading diagrams. Do not reject for optional enrichment, stylistic preferences, "
+            "or missing advanced details outside that scope. Research snippets are supplementary "
+            "evidence, not a syllabus whose every detail must appear. Each issue must identify "
+            "the guide passage and supporting evidence; do not invent corrective facts or "
+            "demand precision the evidence does not support. Accept accurate paraphrases and "
+            "references whose exact URLs are listed in the guide. "
             "Return approved and concrete issues. Approval requires an empty issues list."
         ),
     )

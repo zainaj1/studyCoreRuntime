@@ -106,6 +106,9 @@ class SpecialistTests(unittest.TestCase):
                 ),
                 patch("studycore_runtime.agents.orchestrator.JobGateway"),
                 patch(
+                    "studycore_runtime.agents.orchestrator.JobWorkflow.finish_pending"
+                ),
+                patch(
                     "studycore_runtime.agents.orchestrator.create_orchestrator",
                     return_value=agent,
                 ),
@@ -157,3 +160,137 @@ class AgentConfigurationTests(unittest.TestCase):
             agent.call_args.kwargs["tool_executor"], SequentialToolExecutor
         )
         self.assertIsNone(agent.call_args.kwargs["callback_handler"])
+
+
+class WorkflowCompletionTests(unittest.TestCase):
+    def test_early_stop_completes_pending_stages_and_revisions(self):
+        workflow = JobWorkflow(MagicMock())
+        with (
+            patch(
+                "studycore_runtime.agents.orchestrator.intake_job",
+                return_value={"sources": []},
+            ),
+            patch(
+                "studycore_runtime.agents.orchestrator.compose_notes",
+                return_value={"title": "Guide"},
+            ) as compose,
+            patch(
+                "studycore_runtime.agents.orchestrator.review_materials",
+                side_effect=[
+                    Review(approved=False, issues=["Fix labels"]),
+                    Review(approved=True),
+                ],
+            ) as review,
+            patch(
+                "studycore_runtime.agents.orchestrator.assemble_document",
+                return_value={"status": "generated"},
+            ) as render,
+        ):
+            workflow.finish_pending()
+            self.assertEqual(workflow.revisions, 2)
+            self.assertIn("Fix labels", compose.call_args.args[2])
+            self.assertEqual(review.call_count, 2)
+            render.assert_called_once()
+            self.assertTrue(workflow.approved)
+            workflow.finish_pending()
+            render.assert_called_once()
+
+    def test_rejected_reviews_never_render_or_exceed_three_compositions(self):
+        workflow = JobWorkflow(MagicMock())
+        with (
+            patch(
+                "studycore_runtime.agents.orchestrator.intake_job",
+                return_value={"sources": []},
+            ),
+            patch(
+                "studycore_runtime.agents.orchestrator.compose_notes",
+                return_value={"title": "Guide"},
+            ),
+            patch(
+                "studycore_runtime.agents.orchestrator.review_materials",
+                return_value=Review(approved=False, issues=["Unsupported claim"]),
+            ),
+            patch("studycore_runtime.agents.orchestrator.assemble_document") as render,
+        ):
+            workflow.finish_pending()
+            self.assertEqual(workflow.revisions, 3)
+            self.assertFalse(workflow.approved)
+            render.assert_not_called()
+
+    def test_review_gets_latest_evidence_without_mutating_extraction(self):
+        workflow = JobWorkflow(MagicMock())
+        workflow.extracted = {"sources": [{"source_id": "source"}]}
+        workflow.guide = {"title": "Guide"}
+        workflow.research.search_fn = lambda **kwargs: [
+            {"url": "https://example.edu", "text": "Evidence"}
+        ]
+        workflow.research.search("topic")
+        with patch(
+            "studycore_runtime.agents.orchestrator.review_materials",
+            return_value=Review(approved=True),
+        ) as review:
+            workflow.review()
+        self.assertEqual(
+            review.call_args.args[0]["research"], workflow.research.evidence()
+        )
+        self.assertNotIn("research", workflow.extracted)
+
+    def test_third_saved_revision_is_reviewed_and_rendered_when_agent_stops(self):
+        workflow = JobWorkflow(MagicMock())
+        workflow.extracted = {"sources": []}
+        workflow.guide = {"title": "Guide"}
+        workflow.revisions = 3
+        with (
+            patch(
+                "studycore_runtime.agents.orchestrator.review_materials",
+                return_value=Review(approved=True),
+            ),
+            patch(
+                "studycore_runtime.agents.orchestrator.assemble_document",
+                return_value={"status": "generated"},
+            ) as render,
+            patch("studycore_runtime.agents.orchestrator.compose_notes") as compose,
+        ):
+            workflow.finish_pending()
+            render.assert_called_once()
+            compose.assert_not_called()
+
+    def test_revision_preserves_guide_and_exact_review_feedback(self):
+        workflow = JobWorkflow(MagicMock())
+        workflow.extracted = {"sources": []}
+        workflow.guide = {"title": "Previous", "sections": []}
+        workflow.last_review = Review(approved=False, issues=["Correct the cited passage"])
+        with patch("studycore_runtime.agents.orchestrator.compose_notes", return_value={}) as compose:
+            workflow.compose("Incorrect paraphrase from orchestrator")
+        self.assertEqual(compose.call_args.args[2], '["Correct the cited passage"]')
+        self.assertEqual(compose.call_args.kwargs["previous_guide"]["title"], "Previous")
+
+    def test_composition_recovers_once_from_output_limit(self):
+        from strands.types.exceptions import MaxTokensReachedException
+
+        gateway = MagicMock()
+        gateway.call.return_value = {"status": "saved"}
+        calls = []
+
+        def factory(**kwargs):
+            def run(prompt):
+                calls.append(prompt)
+                if len(calls) == 1:
+                    raise MaxTokensReachedException("limit")
+                save = next(t for t in kwargs["tools"] if t.__name__ == "save_guide")
+                save({"title": "Compact guide", "sections": []})
+            return run
+
+        with patch("studycore_runtime.agents.composition_agent.create_agent", side_effect=factory):
+            result = compose_notes(gateway, {"sources": []})
+        self.assertEqual(result["title"], "Compact guide")
+        self.assertEqual(len(calls), 2)
+
+    def test_composition_output_limit_recovery_is_bounded(self):
+        from strands.types.exceptions import MaxTokensReachedException
+
+        agent = MagicMock(side_effect=MaxTokensReachedException("limit"))
+        with patch("studycore_runtime.agents.composition_agent.create_agent", return_value=agent):
+            with self.assertRaises(MaxTokensReachedException):
+                compose_notes(MagicMock(), {"sources": []})
+        self.assertEqual(agent.call_count, 2)
