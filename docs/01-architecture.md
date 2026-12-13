@@ -1,5 +1,9 @@
 # 01 — Architecture
 
+> Historical reference: generation payloads, tool contracts and IAM have changed.
+> Use the [current status.json setup guide](../../studyCoreBackend/docs/agentcore-lambda-setup.md) for deployment.
+
+
 ## Vocabulary
 
 | Term | Meaning in StudyCore |

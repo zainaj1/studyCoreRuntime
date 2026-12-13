@@ -1,5 +1,9 @@
 # 10 — Observability
 
+> Historical reference: generation payloads, tool contracts and IAM have changed.
+> Use the [current status.json setup guide](../../studyCoreBackend/docs/agentcore-lambda-setup.md) for deployment.
+
+
 ## 1. Know what is present
 
 CloudWatch collects service metrics and application logs; distributed traces connect spans representing steps in a request. Runtime declares `aws-opentelemetry-distro` as a dependency, but dependency installation alone is not proof that all Strands/tool spans are exported. The tools log tool name, Lambda request ID, and outcome through [shared/logging.py](../../studyCoreTools/shared/logging.py); they intentionally avoid document contents and raw SDK details. Their log groups retain one week and are deleted with tool stacks.

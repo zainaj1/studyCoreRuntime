@@ -1,5 +1,9 @@
 # 08 — Local development
 
+> Historical reference: generation payloads, tool contracts and IAM have changed.
+> Use the [current status.json setup guide](../../studyCoreBackend/docs/agentcore-lambda-setup.md) for deployment.
+
+
 ## 1. Install independent environments
 
 After [prerequisites](02-aws-prerequisites.md), from **Runtime root**:

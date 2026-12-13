@@ -1,0 +1,223 @@
+{
+  "$defs": {
+    "GuideTable": {
+      "additionalProperties": false,
+      "properties": {
+        "headers": {
+          "items": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "title": "Headers",
+          "type": "array"
+        },
+        "rows": {
+          "items": {
+            "items": {
+              "maxLength": 10000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "maxItems": 200,
+          "title": "Rows",
+          "type": "array"
+        }
+      },
+      "required": [
+        "headers"
+      ],
+      "title": "GuideTable",
+      "type": "object"
+    },
+    "KeyConcept": {
+      "additionalProperties": false,
+      "properties": {
+        "term": {
+          "maxLength": 10000,
+          "minLength": 1,
+          "title": "Term",
+          "type": "string"
+        },
+        "explanation": {
+          "maxLength": 10000,
+          "minLength": 1,
+          "title": "Explanation",
+          "type": "string"
+        }
+      },
+      "required": [
+        "term",
+        "explanation"
+      ],
+      "title": "KeyConcept",
+      "type": "object"
+    },
+    "Section": {
+      "additionalProperties": false,
+      "properties": {
+        "heading": {
+          "maxLength": 10000,
+          "minLength": 1,
+          "title": "Heading",
+          "type": "string"
+        },
+        "paragraphs": {
+          "items": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 50,
+          "title": "Paragraphs",
+          "type": "array"
+        },
+        "bullet_points": {
+          "items": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 100,
+          "title": "Bullet Points",
+          "type": "array"
+        },
+        "key_concepts": {
+          "items": {
+            "$ref": "#/$defs/KeyConcept"
+          },
+          "maxItems": 50,
+          "title": "Key Concepts",
+          "type": "array"
+        },
+        "examples": {
+          "items": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 50,
+          "title": "Examples",
+          "type": "array"
+        },
+        "tables": {
+          "items": {
+            "$ref": "#/$defs/GuideTable"
+          },
+          "maxItems": 10,
+          "title": "Tables",
+          "type": "array"
+        },
+        "summary": {
+          "default": "",
+          "maxLength": 10000,
+          "title": "Summary",
+          "type": "string"
+        },
+        "visuals": {
+          "items": {
+            "$ref": "#/$defs/VisualReference"
+          },
+          "maxItems": 5,
+          "title": "Visuals",
+          "type": "array"
+        }
+      },
+      "required": [
+        "heading"
+      ],
+      "title": "Section",
+      "type": "object"
+    },
+    "VisualReference": {
+      "additionalProperties": false,
+      "properties": {
+        "location": {
+          "default": "input",
+          "enum": [
+            "input",
+            "output"
+          ],
+          "title": "Location",
+          "type": "string"
+        },
+        "source_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "title": "Source Id",
+          "type": "string"
+        },
+        "extension": {
+          "default": "png",
+          "enum": [
+            "png",
+            "jpg",
+            "jpeg"
+          ],
+          "title": "Extension",
+          "type": "string"
+        },
+        "caption": {
+          "default": "",
+          "maxLength": 1000,
+          "title": "Caption",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_id"
+      ],
+      "title": "VisualReference",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "title": {
+      "maxLength": 10000,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+    },
+    "introduction": {
+      "default": "",
+      "maxLength": 10000,
+      "title": "Introduction",
+      "type": "string"
+    },
+    "sections": {
+      "items": {
+        "$ref": "#/$defs/Section"
+      },
+      "maxItems": 30,
+      "minItems": 1,
+      "title": "Sections",
+      "type": "array"
+    },
+    "summary": {
+      "default": "",
+      "maxLength": 10000,
+      "title": "Summary",
+      "type": "string"
+    },
+    "references": {
+      "items": {
+        "maxLength": 10000,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 100,
+      "title": "References",
+      "type": "array"
+    }
+  },
+  "required": [
+    "title",
+    "sections"
+  ],
+  "title": "StudyGuide",
+  "type": "object"
+}

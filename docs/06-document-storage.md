@@ -1,5 +1,9 @@
 # 06 — Document storage
 
+> Historical reference: generation payloads, tool contracts and IAM have changed.
+> Use the [current status.json setup guide](../../studyCoreBackend/docs/agentcore-lambda-setup.md) for deployment.
+
+
 ## 1. Create private storage through the tools stack
 
 The [StorageStack](../../studyCoreTools/infrastructure/stacks/storage_stack.py) in the [Gateway deployment sequence](04-agentcore-gateway.md) creates the document bucket. Do not separately create a bucket with the literal name `studycore-documents`: S3 bucket names are globally unique, and CDK generates the actual name. Use the `BucketName` output as `DOCUMENT_BUCKET` in shell commands.

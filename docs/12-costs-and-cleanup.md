@@ -1,5 +1,9 @@
 # 12 — Costs and cleanup
 
+> Historical reference: generation payloads, tool contracts and IAM have changed.
+> Use the [current status.json setup guide](../../studyCoreBackend/docs/agentcore-lambda-setup.md) for deployment.
+
+
 ## 1. Understand what survives a request
 
 | Resource | Persists after use? | Cost considerations |

@@ -1,5 +1,9 @@
 # 09 — Testing
 
+> Historical reference: generation payloads, tool contracts and IAM have changed.
+> Use the [current status.json setup guide](../../studyCoreBackend/docs/agentcore-lambda-setup.md) for deployment.
+
+
 ## Test layers and what they prove
 
 | Layer | Requires AWS? | Evidence |

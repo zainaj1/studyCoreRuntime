@@ -1,5 +1,9 @@
 # 00 — Getting started
 
+> Historical reference: generation payloads, tool contracts and IAM have changed.
+> Use the [current status.json setup guide](../../studyCoreBackend/docs/agentcore-lambda-setup.md) for deployment.
+
+
 ## What you can build today
 
 1. A local or hosted agent that receives a text prompt, optionally analyzes files already on its host, and returns `{"study_guide":"..."}`.

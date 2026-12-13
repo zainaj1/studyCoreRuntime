@@ -1,5 +1,9 @@
 # 04 — AgentCore Gateway
 
+> Historical reference: generation payloads, tool contracts and IAM have changed.
+> Use the [current status.json setup guide](../../studyCoreBackend/docs/agentcore-lambda-setup.md) for deployment.
+
+
 ## 1. Understand the two authorization hops
 
 Gateway provides one MCP endpoint for tool discovery and calls. It does not run StudyCore's orchestration or model inference. A target maps a backend and its credentials/schema to that endpoint; a target can expose multiple tools, although StudyCore uses one per Lambda.

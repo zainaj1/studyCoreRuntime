@@ -1,54 +1,66 @@
 # StudyCore Runtime
 
-StudyCore is intended to turn notes and lecture slides into a researched, illustrated study guide. This repository currently runs a Strands orchestrator with intake and composition agents on Amazon Bedrock AgentCore Runtime. It returns study-guide **text**. The sibling `studyCoreTools` repository implements five document tools and their Gateway, Lambda, and S3 infrastructure.
+The runtime accepts exactly `{userId,jobId}`, acknowledges with `ACCEPTED`, and runs
+AgentCore-tracked background generation. It discovers all job inputs through the
+six tools, analyzes TXT/images/PDFs, composes and reviews the structured guide,
+renders the PDF, and writes progress to `users/{userId}/jobs/{jobId}/status.json`.
 
-**Runtime now uses Gateway for artifact composition, review, and PDF generation, but does not yet implement uploads or direct S3 fetching.** The model loader and memory helper are not wired into active agents. Frontend/backend, research, visual generation, and production job authorization are not present in this workspace. Start with the [implementation inventory and gaps](docs/01-architecture.md#implementation-inventory-and-gaps).
+Read the [current setup guide](../studyCoreBackend/docs/agentcore-lambda-setup.md)
+for the complete architecture, Lambda examples, environment, IAM, limits and smoke
+test. AWS deployment remains manual. The default endpoint must point to the new
+runtime version; old prompt/files payloads are no longer accepted.
 
-```mermaid
-flowchart LR
-    Caller --> Runtime[AgentCore Runtime: main.invoke]
-    Runtime --> Agents[Strands intake and composition]
-    Agents --> Bedrock[Amazon Bedrock]
-    Agents --> Gateway[AgentCore Gateway]
-    Gateway --> Lambda[Five studyCoreTools Lambdas]
-    Lambda --> S3[(Private job documents)]
-```
+The invocation Lambda creates STARTING first. The runtime conditionally claims
+PROCESSING and verifies the generated PDF before COMPLETED. Caught failures write
+FAILED. There is no queue, manifest or automatic stale-job recovery.
 
-## Invoke the deployed runtime
+From `app/agent`, run `.venv/bin/python -m unittest discover -s tests` for offline
+validation. Runtime settings: `DOCUMENTS_BUCKET`, `GATEWAY_URL`, `GATEWAY_REGION`,
+`TOOL_TARGET_PREFIX`, `BEDROCK_MODEL_ID`, `BEDROCK_VISION_MODEL_ID` and AWS
+region/credentials. The vision model handles image/PDF intake; the main model
+handles orchestration, writing and review. Both must support tool use and
+structured output. The vision model defaults to the main model when omitted.
 
-From this repository, with your deployment AWS credentials active:
+To rebuild and deploy this existing development runtime:
 
 ```sh
-agentcore invoke --runtime agent --target default --region us-east-2 \
-  --payload '{"prompt":"Create a short study guide about cell membranes."}'
+export AWS_PROFILE=studycore-admin AWS_REGION=us-east-2 AWS_DEFAULT_REGION=us-east-2
+export CDK_DEFAULT_ACCOUNT=437616925098 CDK_DEFAULT_REGION=us-east-2
+export BEDROCK_MODEL_ID=global.amazon.ergo-1.0
+export BEDROCK_VISION_MODEL_ID=us.amazon.nova-2-lite-v1:0
+agentcore build
+cd agentcore/cdk
+node node_modules/aws-cdk/bin/cdk --app cdk.out diff '*'
+node node_modules/aws-cdk/bin/cdk --app cdk.out deploy AgentCore-studyCoreRuntime-default
 ```
 
-See [invoking the deployed agent](docs/03-agentcore-runtime.md#6-invoke-the-deployed-agent)
-for job/PDF payloads, response files, the AWS CLI alternative, and permission troubleshooting.
+The explicit CDK executable avoids the project's own `cdk` package binary, which
+only synthesizes templates. Verify `DEFAULT` points to the resulting runtime
+version and reports `READY` before starting a new job.
 
-## Recommended reading order
+### Verified deployment — December 12, 2026
 
-Follow chapters 00–07 for concepts and setup, 08–11 for development and operation, and 12–13 for lifecycle and the consolidated deployment order.
+Deployed to account `437616925098`, region `us-east-2`. The existing runtime
+`studyCoreRuntime_default_agent-s80DtPH69j` now serves version `3` through `DEFAULT`
+(`READY`). It uses `global.amazon.ergo-1.0` for orchestration/writing/review and
+`us.amazon.nova-2-lite-v1:0` for image/PDF intake. Its role can read/write job status,
+verify the generated PDF and invoke the existing tools Gateway.
 
-| Chapter | Purpose |
-| --- | --- |
-| [00 Getting started](docs/00-getting-started.md) | Scope, conventions, and safe first run |
-| [01 Architecture](docs/01-architecture.md) | Current behavior, intended workflow, and gaps |
-| [02 AWS prerequisites](docs/02-aws-prerequisites.md) | Accounts, credentials, region, CLI, models |
-| [03 AgentCore Runtime](docs/03-agentcore-runtime.md) | Entry point, packaging, deployment, sessions |
-| [04 AgentCore Gateway](docs/04-agentcore-gateway.md) | IAM authentication, targets, console and CDK setup |
-| [05 Tool integration](docs/05-tool-integration.md) | Five real contracts and integration examples |
-| [06 Document storage](docs/06-document-storage.md) | Private S3 layout and job isolation |
-| [07 Security and IAM](docs/07-security-and-iam.md) | Trust boundaries, roles, policy examples |
-| [08 Local development](docs/08-local-development.md) | Independent development and mocks |
-| [09 Testing](docs/09-testing.md) | Offline tests and deployed smoke checks |
-| [10 Observability](docs/10-observability.md) | Logs, metrics, traces, and remaining instrumentation |
-| [11 Troubleshooting](docs/11-troubleshooting.md) | Diagnose and resolve failures by layer |
-| [12 Costs and cleanup](docs/12-costs-and-cleanup.md) | Persistent resources, spending, teardown |
-| [13 Deployment checklist](docs/13-deployment-checklist.md) | Ordered setup and acceptance gates |
+All six tools use `AUTH_MODE=runtime` and CDK-managed permissions scoped to their
+required files under `users/*/jobs/*`. The deployment retained the existing bucket,
+Gateway, runtime identity and memory resources.
 
-## Source and verification
+A live backend smoke test uploaded synthetic notes and a lecture image, received
+`202 ACCEPTED`, observed `PROCESSING` then `COMPLETED`, and downloaded a 4,360-byte
+PDF. Job: `8d87a4df-733f-46d7-a698-725b7a145182`, local identity `deployment-check`.
+Duplicate submission returned `202`, late upload `409`, and another user's download
+`404`. Offline checks: 47 runtime tests and 114 tool tests passed; one separate live
+tool test was skipped.
 
-Reviewed on **2026-12-10**, against the checked-in implementation, installed AgentCore CLI **1.6.0**, and linked official AWS documentation. The CLI reports 1.7.0 available; an upgrade was not performed. Instructions distinguish verified interfaces from steps requiring account-specific validation. No AWS resources were deployed and no account permissions were changed for this documentation.
+The HTTP API status route targets `studycore-dev-documents`. At verification time,
+`POST /documents/upload-url` still targeted `studycore-s3-handler`; switch that
+manually managed integration to `studycore-dev-documents` to use the maintained
+document Lambda. The smoke test passed through the existing upload integration.
 
-The [AWS CLI workflow](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-get-started-cli.html) matches this repository's `agentcore/agentcore.json` project. Do not mix it with older Python starter-toolkit `configure`/`launch` tutorials. Existing [agent notes](app/agent/README.md) contain historical template sections: the code and this documentation take precedence where those sections describe unwired memory or message-history behavior.
+The `docs/00`–`13` chapters remain historical deployment/reference material;
+the current setup guide takes precedence for payloads, tool contracts and IAM.

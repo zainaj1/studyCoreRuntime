@@ -1,5 +1,9 @@
 # 13 — Deployment checklist
 
+> Historical reference: generation payloads, tool contracts and IAM have changed.
+> Use the [current status.json setup guide](../../studyCoreBackend/docs/agentcore-lambda-setup.md) for deployment.
+
+
 Use this dependency order from an empty development AWS account. Checkboxes describe operator work; they do not claim these steps were executed for this documentation. Stop on failed verification rather than compensating with broad permissions.
 
 ## A. One-time account and workstation setup

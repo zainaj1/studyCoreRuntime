@@ -1,5 +1,9 @@
 # 11 — Troubleshooting
 
+> Historical reference: generation payloads, tool contracts and IAM have changed.
+> Use the [current status.json setup guide](../../studyCoreBackend/docs/agentcore-lambda-setup.md) for deployment.
+
+
 Start at the failing boundary: credentials → control-plane deployment → Runtime/model → Gateway → Lambda → S3. Use a synthetic request, record region/resource/request ID, and inspect the earliest failure. Repeatedly redeploying does not fix missing application integration.
 
 ## Diagnostic commands

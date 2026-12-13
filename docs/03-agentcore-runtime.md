@@ -1,5 +1,9 @@
 # 03 — AgentCore Runtime
 
+> Historical reference: generation payloads, tool contracts and IAM have changed.
+> Use the [current status.json setup guide](../../studyCoreBackend/docs/agentcore-lambda-setup.md) for deployment.
+
+
 ## 1. Understand the hosted application
 
 Runtime hosts the agent process and provides an invocation API, managed compute, and session isolation. Bedrock supplies model inference separately. StudyCore declares one HTTP runtime named `agent`, a CodeZip artifact, entrypoint `main.py`, source `app/agent`, and Python 3.14 in [agentcore.json](../agentcore/agentcore.json).

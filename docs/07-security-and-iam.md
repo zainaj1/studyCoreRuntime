@@ -1,5 +1,9 @@
 # 07 — Security and IAM
 
+> Historical reference: generation payloads, tool contracts and IAM have changed.
+> Use the [current status.json setup guide](../../studyCoreBackend/docs/agentcore-lambda-setup.md) for deployment.
+
+
 ## Identities and permission boundaries
 
 IAM authentication proves which AWS principal called a service. Authorization decides which actions/resources that principal may use. Neither automatically proves that an application user owns a job. A role's **trust policy** controls who can assume it; its **identity policies** control what it may do. Resource policies, such as S3 bucket policies, apply at the resource. Explicit denies in applicable policies, boundaries, or SCPs prevail.

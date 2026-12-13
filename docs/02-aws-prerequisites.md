@@ -1,5 +1,9 @@
 # 02 — AWS prerequisites
 
+> Historical reference: generation payloads, tool contracts and IAM have changed.
+> Use the [current status.json setup guide](../../studyCoreBackend/docs/agentcore-lambda-setup.md) for deployment.
+
+
 ## 1. Account and human access — one time
 
 **What/why:** use a dedicated development AWS account with billing enabled and an IAM role for development. Root credentials are for account administration, not local agent execution. Follow [AWS account creation](https://docs.aws.amazon.com/accounts/latest/reference/manage-acct.html), enable root MFA, and have the account administrator grant an appropriate development permission set.

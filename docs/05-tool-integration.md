@@ -1,5 +1,9 @@
 # 05 — Tool integration
 
+> Historical reference: generation payloads, tool contracts and IAM have changed.
+> Use the [current status.json setup guide](../../studyCoreBackend/docs/agentcore-lambda-setup.md) for deployment.
+
+
 The sibling repository is available and implements all five requested tools. This chapter describes actual contracts, not speculative APIs. Each [handler](../../studyCoreTools/tools/read_notes/handler.py) delegates to [shared.handle](../../studyCoreTools/shared/handler.py): validate direct JSON arguments, authorize `job_id`, execute a service with injected dependencies, bound response size, and return JSON. There is no `statusCode`/`body` envelope.
 
 ## Shared schema and deployment rules
