@@ -54,8 +54,13 @@ Deploy tools (including refreshed read tool schemas and PDF renderer), the docum
 Lambda, then runtime and backend/frontend together. The upload route must target the
 maintained document Lambda; older UUID-renaming functions cannot preserve filenames.
 Existing UUID-named sources still work, but their original names cannot be recovered.
-These changes have offline verification only; the local AWS session expired before
-live model/search checks. No new deployment is recorded below.
+Live access checks passed on December 13, 2026 using `--profile studycore-admin`
+in `us-east-2`: both selected US inference profiles were ACTIVE, minimal Converse
+requests to Haiku 4.5 and Sonnet 4.6 completed, and `InvokeWebSearch` returned a
+ranked source URL. These checks used the administrator identity, not the runtime
+execution role; the new configuration and IAM policy still require deployment.
+The default CLI profile was expired; use the explicit `studycore-admin` profile.
+No new deployment is recorded below.
 
 To rebuild and deploy this existing development runtime:
 
