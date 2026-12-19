@@ -122,46 +122,65 @@ PLAN = {
               "why_needed": prose(15)}
              for n, question in enumerate(QUESTIONS, 1)],
 }
-DIAGRAM = {
-    "kind": "flowchart", "title": "Two stages", "caption": prose(40), "source_ids": ["slide"],
-    "nodes": [{"id": f"N{i}", "label": f"Stage {i}", "x": i / 4, "y": 0.5} for i in range(5)],
-    "edges": [{"source": f"N{i}", "target": f"N{i + 1}", "label": "leads to"} for i in range(4)],
-}
-GUIDE = {
-    "title": "Photosynthesis", "introduction": prose(80),
-    "sections": [
-        {"heading": f"Section {i}", "paragraphs": [prose(170, i), prose(170, i + 1)],
-         "bullet_points": [prose(25, j) for j in range(5)],
-         "key_concepts": [{"term": f"Term {j}", "explanation": prose(35, j)} for j in range(2)],
-         "summary": prose(35), "diagrams": [DIAGRAM] if i == 0 else []}
-        for i in range(5)
-    ],
-    "summary": prose(90), "references": ["Lecture 7 slides.pdf", "https://example.edu/reference"],
-}
+
+
+def section_reply(request):
+    """About 900 tokens, the size of a full section in the sample guides."""
+    claims = list(request["claims"])
+    bullets = [{"kind": "fact", "text": prose(22, n), "claims": [claim]}
+               for n, claim in enumerate(claims[:6])]
+    return "SectionReply", {
+        "icon": "leaf", "summary": prose(20), "cue_questions": [prose(12), prose(12, 1)],
+        "blocks": [
+            {"type": "bullets", "items": bullets},
+            {"type": "definition", "term": "Stroma", "definition": prose(25), "claims": claims[:1]},
+            {"type": "visual", "caption": "Two linked stages", "claims": claims[:2], "spec": {
+                "kind": "process_flow", "steps": [
+                    {"label": "Light reactions", "sublabel": "thylakoid", "role": "energy",
+                     "arrow": "ATP + NADPH"},
+                    {"label": "Calvin cycle", "sublabel": "stroma", "role": "output"}]}},
+            {"type": "steps", "steps": [{"text": prose(18, n), "claims": [claim]}
+                                        for n, claim in enumerate(claims[5:9])]},
+            {"type": "callout", "variant": "memory", "text": prose(20), "claims": []},
+            *({"type": "callout", "variant": "check_with_prof", "text": prose(35),
+               "claims": list(conflict["claims"])} for conflict in request.get("conflicts", [])),
+            {"type": "takeaways", "items": [{"text": prose(14), "claims": claims[:1]}]},
+        ],
+    }
+
+
+def overview_reply(_):
+    cited = {"text": prose(45), "claims": ["c3"]}
+    quiz = [{"question": prose(14, n), "answer": prose(14, n), "claims": ["c3"]} for n in range(4)]
+    return "Overview", {"subtitle": "Light in, sugar out", "tldr": cited, "summary": cited,
+                        "self_quiz": quiz}
+
+
+def verdict_reply(issues):
+    return "Verdict", {"issues": [
+        {"item": item, "problem": prose(25), "fix": prose(20), "severity": "factual"}
+        for item in issues]}
 
 
 def replies(rejections):
-    """Scripted turns per role. A dict is a tool call; a string ends the agent's turn."""
-    reviews = [False] * rejections + [True]
-    compose = []
-    for index in range(len(reviews)):
-        if index == 0:
-            compose += [
-                ("create_diagram", {"description": prose(60)}),
-            ]
-        compose += [("save_guide", {"content": GUIDE}), "The guide is saved."]
+    """One function per role, from the request the model was sent to its scripted tool call."""
+    waiting = {"issues": [["b1.1", "b2"]] * rejections}
+
+    def write(request):
+        return overview_reply(request) if "sections" in request else section_reply(request)
+
+    def verify(request):
+        is_section = any(item["id"] == "q1" for item in request["items"])
+        return verdict_reply(waiting["issues"].pop() if is_section and waiting["issues"] else [])
+
     return {
-        "intake": [("PageBatch", PAGES)],
-        "plan": [("LessonPlan", PLAN)],
-        "research": [("Answers", {"answers": [
+        "intake": lambda _: ("PageBatch", PAGES),
+        "plan": lambda _: ("LessonPlan", PLAN),
+        "research": lambda _: ("Answers", {"answers": [
             {"gap_id": gap["id"], "statement": prose(30), "url": "https://example.edu/0"}
-            for gap in PLAN["gaps"]]})],
-        "write": compose,
-        "diagram": [("Diagram", DIAGRAM)],
-        "verify": [
-            ("Review", {"approved": ok, "issues": [] if ok else [prose(60), prose(60, 1)]})
-            for ok in reviews
-        ],
+            for gap in PLAN["gaps"]]}),
+        "write": write,
+        "verify": verify,
     }
 
 
@@ -183,6 +202,8 @@ def estimate(value):
 def scripted_model(script):
     from strands.models.model import Model
 
+    seen = set()
+
     class ScriptedModel(Model):
         def __init__(self, *, model_id, **_):
             self.role = model_id
@@ -196,23 +217,31 @@ def scripted_model(script):
         def structured_output(self, *_, **__):
             raise NotImplementedError
 
-        async def stream(self, messages, tool_specs=None, system_prompt=None, **_):
-            turn = script[self.role].pop(0)
+        async def stream(self, messages, tool_specs=None, system_prompt=None, *,
+                         system_prompt_content=None, **_):
+            text = next((b["text"] for b in messages[0]["content"] if "text" in b), "")
+            turn = script[self.role](json.loads(text) if text.startswith("{") else {})
             yield {"messageStart": {"role": "assistant"}}
-            if isinstance(turn, str):
-                yield {"contentBlockDelta": {"delta": {"text": turn}}}
-            else:
-                name, arguments = turn
-                tool = {"name": name, "toolUseId": f"{self.role}-{len(script[self.role])}"}
-                yield {"contentBlockStart": {"start": {"toolUse": tool}}}
-                delta = {"toolUse": {"input": json.dumps(arguments)}}
-                yield {"contentBlockDelta": {"delta": delta}}
+            name, arguments = turn
+            yield {"contentBlockStart": {"start": {"toolUse": {"name": name, "toolUseId": "t1"}}}}
+            yield {"contentBlockDelta": {"delta": {"toolUse": {"input": json.dumps(arguments)}}}}
             yield {"contentBlockStop": {}}
-            yield {"messageStop": {"stopReason": "end_turn" if isinstance(turn, str) else "tool_use"}}
-            used = round(estimate(messages) + estimate(tool_specs or []) + estimate(system_prompt or ""))
+            yield {"messageStop": {"stopReason": "tool_use"}}
+            # Tools come before the system prompt, so one cache point covers both.
+            prefix = round(estimate(tool_specs or []) + estimate(system_prompt or ""))
+            used, read, written = round(estimate(messages)), 0, 0
+            if any("cachePoint" in block for block in system_prompt_content or []):
+                key = json.dumps([tool_specs, system_prompt])
+                read, written = (prefix, 0) if key in seen else (0, prefix)
+                seen.add(key)
+            else:
+                used += prefix
             made = round(estimate(turn))
             yield {"metadata": {
-                "usage": {"inputTokens": used, "outputTokens": made, "totalTokens": used + made},
+                "usage": {"inputTokens": used, "outputTokens": made,
+                          "cacheReadInputTokens": read,
+                          "cacheWriteInputTokens": written,
+                          "totalTokens": used + read + written + made},
                 "metrics": {"latencyMs": 0},
             }}
 
@@ -274,9 +303,6 @@ def replay(rejections):
         patch.object(pipeline, "JobGateway", ReplayGateway),
     ):
         pipeline.run_job(job)
-    unused = {role: len(turns) for role, turns in script.items() if turns}
-    if unused:
-        raise RuntimeError(f"The pipeline skipped scripted turns: {unused}")
     return records
 
 
