@@ -14,10 +14,6 @@ class StageModel(BaseModel):
     model_config = ConfigDict(hide_input_in_errors=True)
 
 
-class Extraction(StageModel):
-    sources: list[dict[str, Any]] = Field(min_length=1)
-
-
 class Draft(StageModel):
     guide: dict[str, Any]
 

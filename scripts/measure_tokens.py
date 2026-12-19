@@ -94,14 +94,13 @@ def slide_pdf(pages=5):
 
 
 # Reply sizes follow the recorded traces: about 790 tokens per extraction and 3,500 per guide.
-EXTRACTION = {
-    "concepts": [
-        {"name": f"Concept {i}", "explanation": prose(95, i), "source_ids": ["slide"],
-         "requires_research": i == 0}
-        for i in range(5)
-    ],
-    "knowledge_gaps": [prose(30)],
-    "suggested_visuals": [prose(130)],
+PAGES = {
+    "pages": [
+        {"page": n, "kind": "slide", "text": prose(500, n), "quality": [],
+         "figures": [{"kind": "diagram", "description": prose(220, n),
+                      "box": {"left": 0.1, "top": 0.2, "right": 0.9, "bottom": 0.8}}]}
+        for n in range(1, 6)
+    ]
 }
 DIAGRAM = {
     "kind": "flowchart", "title": "Two stages", "caption": prose(40), "source_ids": ["slide"],
@@ -134,7 +133,7 @@ def replies(rejections):
             ]
         compose += [("save_guide", {"content": GUIDE}), "The guide is saved."]
     return {
-        "intake": [("ExtractedContent", EXTRACTION)] * 5,
+        "intake": [("PageBatch", PAGES)],
         "write": compose,
         "diagram": [("Diagram", DIAGRAM)],
         "verify": [
@@ -221,6 +220,8 @@ class ReplayGateway:
             return {"status": "generated", "job_id": self.job.job_id, "size_bytes": 1,
                     "artifact_key": self.job.prefix + "outputs/study-guide.pdf",
                     "content_type": "application/pdf"}
+        if operation == "read_artifact":
+            raise RuntimeError("Not found")
         return {"status": "saved"}
 
     def search_web(self, query, max_results=5):

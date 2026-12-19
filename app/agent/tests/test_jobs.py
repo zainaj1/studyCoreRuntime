@@ -189,7 +189,7 @@ class BoundGatewayTests(unittest.TestCase):
             {"status": "saved"},
         ]
         result = intake_job(gateway)
-        self.assertEqual(result["sources"][0]["text"], "notes")
+        self.assertEqual(result.sources[0].text, "notes")
         self.assertEqual(gateway.sources, [source])
         self.assertEqual(
             gateway.call.call_args_list[1].kwargs,
