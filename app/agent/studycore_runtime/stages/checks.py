@@ -254,6 +254,12 @@ def remove_items(section, names):
     return {**section, "cue_questions": questions, "blocks": blocks}
 
 
+def plain_summary(brief):
+    """The first planned claim that fits: short, true and traceable."""
+    fits = (t for t in brief.claims.values() if len(t) <= 160 and not MARKUP.search(t) and "**" not in t)
+    return next(fits, f"The main points of {brief.title}.")
+
+
 def finish(section, brief, names=()):
     """Remove what is still wrong, add the notes that are missing, and prove the result."""
     section = remove_items(section, set(names))
@@ -269,7 +275,7 @@ def finish(section, brief, names=()):
             break
         section = remove_items(section, bad | set(spare))
         if "summary" in bad:
-            section["summary"] = f"The main points of {brief.title}."
+            section["summary"] = plain_summary(brief)
     notes = [note for _, note in missing_notes(section, brief)]
     section["blocks"] = section["blocks"][: MAX_BLOCKS - len(notes)] + notes
     spares = [f"What are the main points of {brief.title}?", "Which part would you find hard to explain?"]

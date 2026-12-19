@@ -20,9 +20,10 @@ from studycore_runtime.stages.checks import (
     finish,
     items_of,
     note_block,
+    plain_summary,
     remove_items,
 )
-from studycore_runtime.stages.text import shorten
+from studycore_runtime.stages.text import content_words, shorten
 from studycore_runtime.stages.write import (
     lift_claims,
     overview_items,
@@ -36,6 +37,7 @@ logger = logging.getLogger(__name__)
 REWRITES = 2
 VERDICT_ATTEMPTS = 2
 MAX_FACTUAL_SHARE = 1 / 3
+MIN_TOLD_SHARE = 1 / 2  # Of a fact's words, in the texts that cite it.
 MAX_REPAIRED_SHARE = 1 / 2  # With more wrong than this, a new section costs less.
 
 PROMPT = """Check a student's study-guide section against the only facts it may state.
@@ -45,7 +47,8 @@ Each item lists its text and the IDs of the claims behind it. Go through every i
 each thing it tells the student with those claims. Report an item when it
 - adds information the claims do not contain: a fact, cause, mechanism, condition, number, name,
   example or comparison. Report it even if you know it is true; the student's sources did not say it,
-- changes the meaning of a claim, such as a direction, order, limit or who said it,
+- changes the meaning of a claim, such as a direction, order or limit,
+- credits the slides, your notes or the web with a claim that said_by does not list there,
 - labels a part of a drawing wrongly, or draws an arrow or order the claims do not give,
 - contradicts another item.
 An item without IDs is checked against all the claims. An item marked memory or tip may be an
@@ -93,9 +96,10 @@ class Verdict(Evidence):
     issues: list[Issue] = Field(max_length=40)
 
 
-def ask(items, claims) -> list[Issue]:
+def ask(items, claims, said_by=None) -> list[Issue]:
     """One verdict about known items, or an error. Silence is never taken as approval."""
-    content = json.dumps({"claims": claims, "items": items}, ensure_ascii=False)
+    sources = {"said_by": said_by} if said_by else {}
+    content = json.dumps({"claims": claims, **sources, "items": items}, ensure_ascii=False)
     known = {item["id"] for item in items}
     for _ in range(VERDICT_ATTEMPTS):
         try:
@@ -131,7 +135,8 @@ def check_facts(section, brief, approved=frozenset()) -> list[Issue]:
         return []
     cited = {i for item in items for i in item.get("claims", [])}
     # Uncited lines are checked against the whole section, so it needs every claim it may use.
-    return ask(items, {i: text for i, text in claims.items() if i in cited or i in brief.claims})
+    shown = {i: text for i, text in claims.items() if i in cited or i in brief.claims}
+    return ask(items, shown, brief.said_by)
 
 
 def feedback(issues, texts):
@@ -147,7 +152,7 @@ def repair(section, brief, issues) -> dict:
     for issue in issues:
         problems.setdefault(issue.item, []).append(f"{issue.problem} {issue.fix}".strip())
     items = {item.id: item for item in items_of(section) if item.id in problems}
-    request = {"claims": claims_of(brief), "items": []}
+    request = {"claims": claims_of(brief), "said_by": brief.said_by, "items": []}
     for name, item in items.items():
         old = at(section, item.path)
         request["items"].append({
@@ -169,7 +174,7 @@ def repair(section, brief, issues) -> dict:
         else:
             section = candidate
     if "summary" in removed:
-        section = {**section, "summary": f"The main points of {brief.title}."}
+        section = {**section, "summary": plain_summary(brief)}
     return finish(section, brief, removed)
 
 
@@ -232,7 +237,7 @@ def without_issues(section, brief, issues):
     logger.warning("items_removed section=%s count=%s", brief.id, len(doubted))
     section = remove_items(section, doubted)
     if "summary" in doubted:
-        section["summary"] = f"The main points of {brief.title}."
+        section["summary"] = plain_summary(brief)
     return finish(section, brief)
 
 
@@ -247,12 +252,18 @@ def claim_bullets(claims):
 
 def restore_claims(section, brief):
     """Add the planned facts that went missing with a dropped drawing or a removed line."""
-    told, disputed = set(), {i for conflict in brief.conflicts for i in conflict["claims"]}
+    told, disputed = {}, {i for conflict in brief.conflicts for i in conflict["claims"]}
     for item in items_of(section):
         block = at(section, item.path) if item.path[0] == "blocks" else {}
         # A note about a conflict shows both sides, so it does not tell which one to learn.
-        told |= set(item.claims) - (disputed if block.get("variant") == "check_with_prof" else set())
-    lost = {claim: text for claim, text in brief.claims.items() if claim not in told}
+        for claim in set(item.claims) - (disputed if block.get("variant") == "check_with_prof" else set()):
+            told.setdefault(claim, content_words(brief.title)).update(content_words(item.text))
+    # A repair can cut a fact from a text that still cites it, so look for its words as well.
+    lost = {
+        claim: text for claim, text in brief.claims.items()
+        if claim not in told
+        or len(content_words(text) & told[claim]) <= MIN_TOLD_SHARE * len(content_words(text))
+    }
     if not lost:
         return section
     blocks = claim_bullets(lost)
@@ -280,7 +291,7 @@ def restore_claims(section, brief):
 def plain_section(brief):
     """Only the planned claims. Nothing here was written by the section writer."""
     return finish({
-        "icon": "book", "summary": f"The main points of {brief.title}.", "cue_questions": [],
+        "icon": "book", "summary": plain_summary(brief), "cue_questions": [],
         "blocks": claim_bullets(brief.claims),
     }, brief)
 

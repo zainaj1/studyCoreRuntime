@@ -229,6 +229,9 @@ def extraction():
 class AssemblyTests(unittest.TestCase):
     def test_briefs_split_the_plan(self):
         first, second = make_briefs(research(), extraction(), {"sec1": "S1.2"})
+        credited = {i for ids in first.said_by.values() for i in ids}
+        self.assertLessEqual(set(first.claims), credited)
+        self.assertLessEqual(set(first.said_by), {"the slides", "your notes", "the documents", "the web"})
         self.assertEqual(set(first.claims), {"c1", "c3"})  # c4 lost to the slides.
         self.assertEqual(set(first.conflicts[0]["claims"]), {"c3", "c4"})
         self.assertEqual((second.conflicts, second.open_questions), ([], ["What is G3P?"]))
