@@ -1,4 +1,4 @@
-"""Generate one study guide: intake, write, verify, then render. Code decides every step."""
+"""Generate one study guide: intake, plan, write, verify, then render. Code decides every step."""
 
 import json
 import logging
@@ -12,6 +12,7 @@ from studycore_runtime.agents.diagram_agent import DiagramBuilder
 from studycore_runtime.agents.document_agent import assemble_document
 from studycore_runtime.agents.review_agent import review_materials
 from studycore_runtime.models.extraction import Extraction
+from studycore_runtime.models.ledger import LessonPlan
 from studycore_runtime.models.stages import (
     Draft,
     PdfArtifact,
@@ -19,6 +20,7 @@ from studycore_runtime.models.stages import (
     StageOutputError,
 )
 from studycore_runtime.services.job_intake import intake_job
+from studycore_runtime.stages.plan import plan_lesson
 from studycore_runtime.telemetry import job_usage
 from studycore_runtime.tools.gateway_client import create_gateway_client
 from studycore_runtime.tools.job_gateway import JobGateway
@@ -36,13 +38,21 @@ def intake(gateway) -> Extraction:
     return intake_job(gateway)
 
 
+def plan(gateway, extraction: Extraction) -> LessonPlan:
+    lesson = plan_lesson(extraction)
+    receipt = gateway.call("save_artifact", artifact_type="plan", content=lesson.model_dump())
+    if receipt.get("status") != "saved":
+        raise RuntimeError("Lesson plan was not saved")
+    return lesson
+
+
 def write(
-    gateway, extraction: Extraction, research, diagrams,
+    gateway, lesson: LessonPlan, extraction: Extraction, research, diagrams,
     previous: Draft | None, review: Review | None,
 ) -> Draft:
     guide = compose_notes(
         gateway,
-        extraction.model_dump(),
+        {**extraction.model_dump(), "lesson_plan": lesson.model_dump()},
         json.dumps(review.issues) if review else "",
         research=research,
         diagrams=diagrams,
@@ -51,8 +61,12 @@ def write(
     return Draft(guide=guide)
 
 
-def verify(extraction: Extraction, draft: Draft, research) -> Review:
-    evidence = {**extraction.model_dump(), "research": research.evidence()}
+def verify(lesson: LessonPlan, extraction: Extraction, draft: Draft, research) -> Review:
+    evidence = {
+        **extraction.model_dump(),
+        "lesson_plan": lesson.model_dump(),
+        "research": research.evidence(),
+    }
     return review_materials(evidence, draft.guide)
 
 
@@ -90,19 +104,21 @@ def attempt(name, job_id, run):
 def run_pipeline(gateway, job_id) -> PdfArtifact:
     with stage("intake", job_id):
         extraction = intake(gateway)
+    with stage("plan", job_id):
+        lesson = plan(gateway, extraction)
     research = WebResearch(search_fn=gateway.search_web)
     diagrams = DiagramBuilder()
     draft = review = None
     for _ in range(MAX_DRAFTS):
         written = attempt(
             "write", job_id,
-            lambda: write(gateway, extraction, research, diagrams, draft, review),
+            lambda: write(gateway, lesson, extraction, research, diagrams, draft, review),
         )
         if written is None:
             continue
         draft, verdict = written, None
         for _ in range(MAX_VERDICT_ATTEMPTS):
-            verdict = attempt("verify", job_id, lambda: verify(extraction, draft, research))
+            verdict = attempt("verify", job_id, lambda: verify(lesson, extraction, draft, research))
             if verdict is not None:
                 break
         if verdict is None:

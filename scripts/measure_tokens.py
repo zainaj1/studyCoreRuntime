@@ -65,6 +65,7 @@ def table(summary):
 
 # --- Offline replay of one fixed job: a notes file and a five-page slide PDF ---
 
+QUESTIONS = ("What is the thylakoid membrane for?", "How does light regulate the Calvin cycle?")
 FACTS = (
     "Photosynthesis takes place in the chloroplast of leaf cells. "
     "The light reactions occur in the thylakoid membrane and release oxygen. "
@@ -76,8 +77,8 @@ FACTS = (
 
 def prose(tokens, start=0):
     size = int(tokens * CHARS_PER_TOKEN)
-    text = (FACTS * (size // len(FACTS) + 2))[start * 60:]
-    return text[:size]
+    start = start * 60 % len(FACTS)
+    return (FACTS * (size // len(FACTS) + 2))[start : start + size].strip()
 
 
 def slide_pdf(pages=5):
@@ -101,6 +102,25 @@ PAGES = {
                       "box": {"left": 0.1, "top": 0.2, "right": 0.9, "bottom": 0.8}}]}
         for n in range(1, 6)
     ]
+}
+PLAN = {
+    "title": "Photosynthesis", "scope": prose(40),
+    "sections": [
+        {"id": f"sec{s}", "title": f"Section {s}", "goal": prose(20),
+         "claim_ids": [f"c{n}" for n in range(s * 9 - 8, s * 9 + 1)],
+         "suggested_visuals": ["process_flow"], "figure_ids": [f"S{s}.1"]}
+        for s in range(1, 6)
+    ],
+    "claims": [
+        {"id": f"c{n}", "text": prose(25, n), "sources": [f"S{(n - 1) // 9 + 1}"],
+         "source_kind": "slide", "topic": f"sec{(n - 1) // 9 + 1}"}
+        for n in range(1, 46)
+    ],
+    "conflicts": [{"claim_ids": ["c1", "c2"], "description": prose(30),
+                   "resolution": "unresolved"}],
+    "gaps": [{"id": f"g{n}", "question": question, "section_id": f"sec{n}",
+              "why_needed": prose(15)}
+             for n, question in enumerate(QUESTIONS, 1)],
 }
 DIAGRAM = {
     "kind": "flowchart", "title": "Two stages", "caption": prose(40), "source_ids": ["slide"],
@@ -134,6 +154,7 @@ def replies(rejections):
         compose += [("save_guide", {"content": GUIDE}), "The guide is saved."]
     return {
         "intake": [("PageBatch", PAGES)],
+        "plan": [("LessonPlan", PLAN)],
         "write": compose,
         "diagram": [("Diagram", DIAGRAM)],
         "verify": [
