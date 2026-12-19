@@ -77,8 +77,8 @@ FACTS = (
 
 def prose(tokens, start=0):
     size = int(tokens * CHARS_PER_TOKEN)
-    text = (FACTS * (size // len(FACTS) + 2))[start * 60:]
-    return text[:size]
+    start = start * 60 % len(FACTS)
+    return (FACTS * (size // len(FACTS) + 2))[start : start + size].strip()
 
 
 def slide_pdf(pages=5):
