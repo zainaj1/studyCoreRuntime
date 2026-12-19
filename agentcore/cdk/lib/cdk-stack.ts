@@ -38,6 +38,7 @@ export class AgentCoreStack extends Stack {
     const defaults: Record<string, { formerly?: string; model: string }> = {
       INTAKE: { formerly: 'VISION', model: 'us.anthropic.claude-sonnet-4-6' },
       PLAN: { model: 'us.anthropic.claude-sonnet-4-6' },
+      RESEARCH: { model: 'us.anthropic.claude-haiku-4-5-20251001-v1:0' },
       WRITE: { formerly: 'COMPOSITION', model: 'us.anthropic.claude-sonnet-4-6' },
       DIAGRAM: { model: 'us.anthropic.claude-sonnet-4-6' },
       VERIFY: { formerly: 'REVIEW', model: 'us.anthropic.claude-haiku-4-5-20251001-v1:0' },

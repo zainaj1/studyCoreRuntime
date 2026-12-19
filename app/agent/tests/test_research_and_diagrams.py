@@ -10,7 +10,6 @@ from studycore_runtime.agents.common import (
     warn_about_retired_settings,
 )
 from studycore_runtime.agents.common import logger as common_logger
-from studycore_runtime.agents.composition_agent import compose_notes
 from studycore_runtime.agents.diagram_agent import DiagramBuilder
 from studycore_runtime.models.diagrams import Diagram
 from studycore_runtime.tools.web_research import WebResearch
@@ -69,45 +68,6 @@ class ResearchTests(unittest.TestCase):
         self.assertEqual(result[0]["title"], "AB")
         self.assertEqual(len(result[0]["text"].encode()), 1500)
 
-    def test_research_evidence_reaches_review_and_is_saved(self):
-        gateway = MagicMock()
-        gateway.call.return_value = {"status": "saved"}
-        research = WebResearch(
-            search_fn=MagicMock(
-                return_value=[
-                    {
-                        "title": "Reference",
-                        "url": "https://example.edu",
-                        "text": "Evidence",
-                    }
-                ]
-            )
-        )
-        extracted = {"sources": []}
-
-        def factory(**kwargs):
-            def run(_):
-                tools = {fn.__name__: fn for fn in kwargs["tools"]}
-                tools["research_web"]("topic")
-                tools["save_guide"](
-                    {"title": "Guide", "sections": [{"heading": "Topic"}]}
-                )
-
-            return run
-
-        with patch(
-            "studycore_runtime.agents.composition_agent.create_agent",
-            side_effect=factory,
-        ):
-            compose_notes(gateway, extracted, research=research)
-        self.assertEqual(extracted, {"sources": []})
-        self.assertEqual(
-            gateway.call.call_args_list[0].kwargs["artifact_type"], "research"
-        )
-        self.assertEqual(
-            gateway.call.call_args_list[1].kwargs["artifact_type"], "study_guide"
-        )
-
     def test_role_models_and_token_budgets(self):
         with (
             patch.dict(os.environ, {}, clear=True),
@@ -162,68 +122,3 @@ class ResearchTests(unittest.TestCase):
             self.assertEqual(agent.call_args.kwargs["role"], "diagram")
             self.assertTrue(tool("Draw a different process")["budget_exhausted"])
             agent.assert_called_once()
-
-
-class CompositionEvidenceTests(unittest.TestCase):
-    def test_default_gateway_search_and_diagrams_see_fresh_evidence(self):
-        gateway = MagicMock()
-        gateway.search_web.return_value = [
-            {"url": "https://example.edu", "text": "Evidence"}
-        ]
-        gateway.call.return_value = {"status": "saved"}
-        extracted = {"sources": [{"source_id": "source"}]}
-        diagrams = MagicMock()
-        snapshots = []
-
-        def diagram_tool(evidence):
-            def create_diagram(description: str):
-                snapshots.append(evidence["research"])
-
-            return create_diagram
-
-        diagrams.as_tool.side_effect = diagram_tool
-
-        def factory(**kwargs):
-            def run(_):
-                tools = {fn.__name__: fn for fn in kwargs["tools"]}
-                tools["research_web"]("topic")
-                tools["create_diagram"]("Draw evidence")
-                tools["save_guide"](
-                    {"title": "Guide", "sections": [{"heading": "Topic"}]}
-                )
-
-            return run
-
-        with patch(
-            "studycore_runtime.agents.composition_agent.create_agent",
-            side_effect=factory,
-        ):
-            compose_notes(gateway, extracted, diagrams=diagrams)
-        gateway.search_web.assert_called_once_with(query="topic", max_results=5)
-        self.assertTrue(snapshots[0][0]["results"])
-        self.assertEqual(extracted, {"sources": [{"source_id": "source"}]})
-
-    def test_exhausted_budget_does_not_prevent_save(self):
-        gateway = MagicMock()
-        gateway.call.return_value = {"status": "saved"}
-        research = WebResearch(limit=0, search_fn=gateway.search_web)
-
-        def factory(**kwargs):
-            def run(_):
-                tools = {fn.__name__: fn for fn in kwargs["tools"]}
-                self.assertTrue(tools["research_web"]("topic")["budget_exhausted"])
-                tools["save_guide"](
-                    {"title": "Guide", "sections": [{"heading": "Topic"}]}
-                )
-
-            return run
-
-        with patch(
-            "studycore_runtime.agents.composition_agent.create_agent",
-            side_effect=factory,
-        ):
-            self.assertEqual(
-                compose_notes(gateway, {"sources": []}, research=research)["title"],
-                "Guide",
-            )
-        gateway.search_web.assert_not_called()

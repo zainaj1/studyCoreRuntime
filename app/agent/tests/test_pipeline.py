@@ -7,6 +7,7 @@ from studycore_runtime import pipeline
 from studycore_runtime.models.extraction import Extraction, SourcePage
 from studycore_runtime.models.ledger import LessonPlan
 from studycore_runtime.models.stages import Review, StageOutputError
+from studycore_runtime.stages.research import Research
 from studycore_runtime.services.job_status import JobContext
 
 JOB = JobContext(
@@ -73,8 +74,7 @@ class PipelineTests(unittest.TestCase):
         self.assertIsNone(first.kwargs["previous_guide"])
         self.assertEqual(second.args[2], '["Correct the cited passage"]')
         self.assertEqual(second.kwargs["previous_guide"], {"title": "Draft 1"})
-        # Budgets are per job, so rewrites share the same search and diagram limits.
-        self.assertIs(first.kwargs["research"], second.kwargs["research"])
+        # Budgets are per job, so rewrites share the same diagram limit.
         self.assertIs(first.kwargs["diagrams"], second.kwargs["diagrams"])
         self.assertEqual(self.stages.review_materials.call_args.args[1], {"title": "Draft 2"})
 
@@ -124,14 +124,13 @@ class PipelineTests(unittest.TestCase):
         self.assertIn("stage=write error_type=ValueError", logs.output[0])
         self.assertNotIn("private", str(logs.output))
 
-    def test_verifier_gets_web_evidence_without_changing_the_extraction(self):
+    def test_verifier_gets_the_ledger_without_changing_the_extraction(self):
         source = extraction()
         before = source.model_dump()
-        research = MagicMock()
-        research.evidence.return_value = [{"query": "topic"}]
-        pipeline.verify(lesson(), source, pipeline.Draft(guide={}), research)
+        research = Research(plan=lesson(), unresolved_gap_ids=["g1"])
+        pipeline.verify(research, source, pipeline.Draft(guide={}))
         evidence = self.stages.review_materials.call_args.args[0]
-        self.assertEqual(evidence["research"], [{"query": "topic"}])
+        self.assertEqual(evidence["lesson_plan"]["unresolved_gap_ids"], ["g1"])
         self.assertEqual(source.model_dump(), before)
 
     def test_validation_errors_do_not_quote_source_material(self):
