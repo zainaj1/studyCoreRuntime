@@ -1,6 +1,7 @@
 """What intake reads from each uploaded page. The plan stage works only from this."""
 
-from typing import Literal
+import json
+from typing import Literal, get_origin
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -12,6 +13,26 @@ KEY_LETTERS = {"slide": "S", "notes": "N", "document": "D", "web": "W"}
 class Evidence(BaseModel):
     # Validation errors reach the logs; they must not quote source material.
     model_config = ConfigDict(hide_input_in_errors=True)
+
+    @model_validator(mode="before")
+    @classmethod
+    def repair_lists(cls, data):
+        """Models sometimes send null for an empty list, or a list as a JSON string."""
+        if not isinstance(data, dict):
+            return data
+        data = dict(data)
+        for name, field in cls.model_fields.items():
+            if name not in data or get_origin(field.annotation) is not list:
+                continue
+            value = data[name]
+            if value is None:
+                data[name] = []
+            elif isinstance(value, str) and value.lstrip().startswith("["):
+                try:
+                    data[name] = json.loads(value, strict=False)
+                except ValueError:
+                    pass  # Validation reports it.
+        return data
 
 
 class Box(Evidence):

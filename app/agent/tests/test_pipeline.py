@@ -68,7 +68,12 @@ class PipelineTests(unittest.TestCase):
                            "claims": [claim]})
         return SectionReply(**section(*blocks))
 
-    def call_verifier(self, role, *_):
+    def call_verifier(self, role, prompt, content, model):
+        if model is verify.Repairs:
+            self.events.append("repair")
+            items = [{**item, "content": {**item["content"], "text": "Corrected"}}
+                     for item in json.loads(content)["items"]]
+            return model.model_validate({"items": items})
         self.events.append(role)
         answer = self.verdicts.pop(0) if self.verdicts else verdict()
         if isinstance(answer, Exception):
@@ -92,25 +97,29 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual([n["claims"] for n in notes], [["c3", "c4"], []])
         self.assertIn("S1", {s["key"] for s in self.saved["sources"]})
 
-    def test_only_the_failing_section_is_rewritten(self):
+    def test_only_the_failing_item_is_repaired(self):
         self.verdicts = [verdict("b1.1")]
         with self.assertLogs("studycore_runtime", "WARNING"):
             self.run_pipeline()
-        self.assertEqual(self.events.count("write"), 2 + 1 + 1)
+        self.assertEqual(self.events.count("write"), 2 + 1)
+        self.assertEqual(self.events.count("repair"), 1)
+        self.assertIn("Corrected", json.dumps(self.saved))
         self.assertEqual(self.events.count("verify"), 2 + 1 + 1)
 
     def test_unverified_guide_is_never_rendered(self):
-        for verdicts in (
-            [StageOutputError("no verdict")] * 8,
-            [verdict("b1.1", "b1.2", "b1.3", "b1.4", "b1.5")] * 8,
-        ):
-            self.events.clear()
-            self.verdicts = list(verdicts)
-            with self.assertLogs("studycore_runtime") as logs, self.assertRaises(RuntimeError):
-                self.run_pipeline()
-            self.assertNotIn("generate_pdf", self.events)
-            self.assertNotIn("save_artifact:study_guide", self.events)
-            self.assertIn("stage=verify", logs.output[-1])
+        self.verdicts = [StageOutputError("no verdict")] * 8
+        with self.assertLogs("studycore_runtime") as logs, self.assertRaises(RuntimeError):
+            self.run_pipeline()
+        self.assertNotIn("generate_pdf", self.events)
+        self.assertNotIn("save_artifact:study_guide", self.events)
+        self.assertIn("stage=verify", logs.output[-1])
+
+    def test_rejected_text_never_reaches_the_guide(self):
+        wrong = [f"b1.{n}" for n in range(1, 7)]
+        self.verdicts = [verdict(*wrong)] * 6
+        with self.assertLogs("studycore_runtime"):
+            self.run_pipeline()
+        self.assertNotIn("Fact 1 from", json.dumps(self.saved["sections"]))
 
     def test_invalid_receipt_is_not_success(self):
         for change in ({"status": "failed"}, {"artifact_key": "users/x"}, {"size_bytes": 0},

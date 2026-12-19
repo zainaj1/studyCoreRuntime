@@ -61,6 +61,7 @@ class ModelUsageLog(HookProvider):
                     "cache_write_tokens": usage.get("cacheWriteInputTokens", 0),
                     "latency_ms": round(elapsed * 1000),
                     "stop_reason": response.stop_reason if response else "error",
+                    "error_type": type(event.exception).__name__ if event.exception else "",
                 }
             )
         )

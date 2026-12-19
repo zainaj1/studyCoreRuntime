@@ -31,12 +31,22 @@ def process_flow(canvas, spec):
     """Rows of steps that turn back like a snake, so arrows never cross anything."""
     steps = spec.steps
     has_labels = any(step.arrow for step in steps[:-1])
-    rows = ceil(len(steps) / (3 if has_labels else 4))
-    columns = ceil(len(steps) / rows)
     labels = [step.arrow for step in steps[:-1] if step.arrow]
     gap = max([38] + [min(text_width(label, 15, "hand"), 96) + 22 for label in labels])
-    width = min((WIDTH - 2 * EDGE - gap * (columns - 1)) / columns, 170)
-    height = max(46, *(box_height(width, step.label, step.sublabel) for step in steps))
+    most = 3 if has_labels else 4
+    for per_row in range(most, 1, -1):
+        rows = ceil(len(steps) / per_row)
+        columns = ceil(len(steps) / rows)
+        # Fewer boxes in a row may be wider, so long words still fit.
+        width = min(
+            (WIDTH - 2 * EDGE - gap * (columns - 1)) / columns, 170 if per_row == most else 230
+        )
+        try:
+            height = max(46, *(box_height(width, step.label, step.sublabel) for step in steps))
+            break
+        except VisualError:
+            if per_row == 2:
+                raise
     left = (WIDTH - columns * width - (columns - 1) * gap) / 2
     row_gap = 46 if has_labels else 34
     label_space = 30 if has_labels else 0

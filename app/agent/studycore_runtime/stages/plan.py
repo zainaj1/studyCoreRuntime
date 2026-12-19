@@ -35,7 +35,9 @@ Conflicts
 
 Sections
 - scope is one sentence: what this lesson covers, and what it does not.
-- Use 2 to 6 sections in teaching order, fewer for little material. Titles are short.
+- Use about one section per 8 claims, in teaching order: 2 sections for 16 claims, 3 for 24, never
+  more than 6. Never make a section with fewer than 4 claims; join it to a related one. Titles
+  are short and leave out course codes and lecture numbers.
 - suggested_visuals: kinds that would explain this section's claims. Use charts only when claims
   contain numbers with units. Leave empty when nothing fits.
 - figure_ids: source figures that matter for the section.
