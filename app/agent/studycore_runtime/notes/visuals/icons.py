@@ -4,6 +4,8 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
+from .canvas import PALETTE
+
 
 @lru_cache(maxsize=1)
 def icons():
@@ -13,6 +15,6 @@ def icons():
 def icon_svg(name: str) -> str:
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" '
-        'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
+        f'fill="none" stroke="{PALETTE["main"].stroke}" stroke-width="2" stroke-linecap="round" '
         f'stroke-linejoin="round">{icons()[name]}</svg>'
     )
