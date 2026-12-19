@@ -2,19 +2,13 @@
 
 import json
 
-from pydantic import BaseModel, Field
-
 from studycore_runtime.agents.common import create_agent
-
-
-class Review(BaseModel):
-    approved: bool
-    issues: list[str] = Field(default_factory=list, max_length=20)
+from studycore_runtime.models.stages import Review, StageOutputError
 
 
 def review_materials(extracted, guide):
     agent = create_agent(
-        role="review",
+        role="verify",
         tools=[],
         system_prompt=(
             "Review the study guide against the supplied source material and visual extraction. "
@@ -40,7 +34,7 @@ def review_materials(extracted, guide):
     )
     review = result.structured_output
     if not isinstance(review, Review):
-        raise RuntimeError("Review did not return a structured verdict")  # noqa: TRY004 - invalid upstream result
+        raise StageOutputError("Review did not return a structured verdict")  # noqa: TRY004 - invalid upstream result
     if review.issues:
         review.approved = False
     return review

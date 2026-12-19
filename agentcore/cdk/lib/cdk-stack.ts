@@ -34,16 +34,19 @@ export class AgentCoreStack extends Stack {
     agent.addEnvironmentVariable('GATEWAY_REGION', this.region);
     agent.addEnvironmentVariable('DOCUMENTS_BUCKET', bucket);
     agent.addEnvironmentVariable('TOOL_TARGET_PREFIX', process.env.TOOL_TARGET_PREFIX || 'studycore-dev');
-    const defaults: Record<string, string> = {
-      ORCHESTRATOR: 'us.anthropic.claude-haiku-4-5-20251001-v1:0',
-      VISION: 'us.anthropic.claude-sonnet-4-6',
-      COMPOSITION: 'us.anthropic.claude-sonnet-4-6',
-      DIAGRAM: 'us.anthropic.claude-sonnet-4-6',
-      REVIEW: 'us.anthropic.claude-haiku-4-5-20251001-v1:0',
+    // Each role's former name is still read from the deployer's environment.
+    const defaults: Record<string, { formerly?: string; model: string }> = {
+      INTAKE: { formerly: 'VISION', model: 'us.anthropic.claude-sonnet-4-6' },
+      WRITE: { formerly: 'COMPOSITION', model: 'us.anthropic.claude-sonnet-4-6' },
+      DIAGRAM: { model: 'us.anthropic.claude-sonnet-4-6' },
+      VERIFY: { formerly: 'REVIEW', model: 'us.anthropic.claude-haiku-4-5-20251001-v1:0' },
     };
-    for (const [role, fallback] of Object.entries(defaults)) {
+    for (const [role, { formerly, model: fallback }] of Object.entries(defaults)) {
       const key = `BEDROCK_${role}_MODEL_ID`;
-      const model = process.env[key] || process.env.BEDROCK_MODEL_ID || fallback;
+      const model = process.env[key]
+        || (formerly && process.env[`BEDROCK_${formerly}_MODEL_ID`])
+        || process.env.BEDROCK_MODEL_ID
+        || fallback;
       agent.addEnvironmentVariable(key, model);
     }
     agent.addEnvironmentVariable(

@@ -7,7 +7,7 @@ def analyze_slide(image_path: str) -> ExtractedContent:
     """Extract and combine structured content from every image, frame, or page."""
     visuals = load_visuals(image_path)
     agent = create_agent(
-        vision=True,
+        role="intake",
         tools=[],
         max_model_calls=100,
         system_prompt="""

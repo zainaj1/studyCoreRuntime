@@ -1,5 +1,6 @@
 """Bound model work and suppress default console output of private source material."""
 
+import logging
 import os
 
 import boto3
@@ -9,6 +10,8 @@ from strands.models import BedrockModel
 from strands.tools.executors import SequentialToolExecutor
 
 from studycore_runtime.telemetry import ModelUsageLog
+
+logger = logging.getLogger(__name__)
 
 
 class ModelCallLimit(HookProvider):
@@ -24,24 +27,34 @@ class ModelCallLimit(HookProvider):
             raise RuntimeError("Model call budget exceeded")
 
 
-# Role overrides take precedence over the legacy all-role override.
 MODEL_DEFAULTS = {
-    "orchestrator": ("us.anthropic.claude-haiku-4-5-20251001-v1:0", 2048),
-    "vision": ("us.anthropic.claude-sonnet-4-6", 4096),
-    "composition": ("us.anthropic.claude-sonnet-4-6", 8192),
+    "intake": ("us.anthropic.claude-sonnet-4-6", 4096),
+    "write": ("us.anthropic.claude-sonnet-4-6", 8192),
     "diagram": ("us.anthropic.claude-sonnet-4-6", 4096),
-    "review": ("us.anthropic.claude-haiku-4-5-20251001-v1:0", 4096),
+    "verify": ("us.anthropic.claude-haiku-4-5-20251001-v1:0", 4096),
 }
 
 
-def create_agent(max_model_calls=12, *, vision=False, role="orchestrator", **kwargs):
-    role = "vision" if vision else role
-    default, max_tokens = MODEL_DEFAULTS[role]
-    model_id = (
-        os.getenv(f"BEDROCK_{role.upper()}_MODEL_ID")
-        or os.getenv("BEDROCK_MODEL_ID")
-        or default
-    )
+# Names used before the pipeline replaced the orchestrator; existing deployments may set them.
+FORMER_ROLES = {"intake": "vision", "write": "composition", "verify": "review"}
+RETIRED_SETTINGS = ("BEDROCK_ORCHESTRATOR_MODEL_ID",)
+
+
+def model_id_for(role):
+    """The role's own setting wins, then its former name, then the all-role setting."""
+    names = [role, FORMER_ROLES[role]] if role in FORMER_ROLES else [role]
+    settings = [f"BEDROCK_{name.upper()}_MODEL_ID" for name in names] + ["BEDROCK_MODEL_ID"]
+    return next(filter(None, map(os.getenv, settings)), MODEL_DEFAULTS[role][0])
+
+
+def warn_about_retired_settings():
+    for name in RETIRED_SETTINGS:
+        if os.getenv(name):
+            logger.warning("retired_setting_ignored name=%s", name)
+
+
+def create_agent(max_model_calls=12, *, role, **kwargs):
+    model_id, max_tokens = model_id_for(role), MODEL_DEFAULTS[role][1]
     return Agent(
         model=BedrockModel(
             model_id=model_id,
