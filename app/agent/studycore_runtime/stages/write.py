@@ -201,10 +201,12 @@ def write_section(brief, scope, titles, *, previous=None, issues=()) -> dict:
             continue
         section, problems = parse(reply, brief)
         found = check_section(section, brief) if section["blocks"] else []
+        # finish() settles what concerns the section as a whole, such as a missing note, for free.
+        settled = not problems and not any(problem.item for problem in found)
         problems += named(section, found)
         if section["blocks"]:
             best = section
-            if not problems:
+            if settled:
                 break
         request["previous_section"] = reply.model_dump()
         request["correction"] = [
