@@ -12,6 +12,7 @@ OPERATIONS = {
     "read_slide",
     "read_artifact",
     "save_artifact",
+    "clean_figures",
     "generate_pdf",
 }
 

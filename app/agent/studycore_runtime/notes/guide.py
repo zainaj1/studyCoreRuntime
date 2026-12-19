@@ -135,7 +135,7 @@ class SectionContent(Part):
     icon: Icon
     summary: Text(160)
     cue_questions: list[Text(120)] = Field(min_length=2, max_length=3)
-    blocks: list[Block] = Field(min_length=1, max_length=14)
+    blocks: list[Block] = Field(min_length=1, max_length=20)
 
 
 class Section(SectionContent):
@@ -182,6 +182,14 @@ class StudyGuideV2(Overview):
             raise ValueError("Section IDs must be unique")
         if any(not used or not set(used) <= set(keys) for used in self.claims_index.values()):
             raise ValueError("Every claim needs known sources")
+        shown = {
+            block.figure_id.split(".")[0]
+            for section in self.sections
+            for block in section.blocks
+            if block.type == "slide_figure"
+        }
+        if not shown <= set(keys):
+            raise ValueError("Every slide figure's page must be listed as a source")
         if cited_claims(self.model_dump()) - self.claims_index.keys():
             raise ValueError("Every cited claim must be in the claims index")
         return self
