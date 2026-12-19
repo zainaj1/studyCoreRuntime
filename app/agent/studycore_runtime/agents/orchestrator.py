@@ -12,6 +12,7 @@ from studycore_runtime.agents.diagram_agent import DiagramBuilder
 from studycore_runtime.agents.document_agent import assemble_document
 from studycore_runtime.agents.review_agent import review_materials
 from studycore_runtime.services.job_intake import intake_job
+from studycore_runtime.telemetry import job_usage
 from studycore_runtime.tools.gateway_client import create_gateway_client
 from studycore_runtime.tools.job_gateway import JobGateway
 from studycore_runtime.tools.web_research import WebResearch
@@ -132,7 +133,7 @@ def create_orchestrator(workflow):
 
 
 def run_job(job):
-    with create_gateway_client() as client:
+    with job_usage(job.job_id), create_gateway_client() as client:
         workflow = JobWorkflow(JobGateway(client, job))
         create_orchestrator(workflow)(
             "Generate the study guide using all inputs in this job."

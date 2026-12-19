@@ -23,6 +23,13 @@ uv sync --frozen
 .venv/bin/python -m unittest discover -s tests
 ```
 
+Each model call logs one `model_usage` line (stage, job, tokens, latency; no content). To total them:
+
+```sh
+.venv/bin/python ../../scripts/measure_tokens.py --logs runtime.log   # billed tokens from a real job
+.venv/bin/python ../../scripts/measure_tokens.py --replay             # offline estimate on a fixed job
+```
+
 - `app/agent/`: the agents. Settings are listed in `.env.example`.
 - `agentcore/`: AgentCore project settings and the CDK stack (`cdk/lib/cdk-stack.ts`).
 

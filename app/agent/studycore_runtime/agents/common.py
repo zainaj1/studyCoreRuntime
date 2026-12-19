@@ -8,6 +8,8 @@ from strands.hooks import BeforeModelCallEvent, HookProvider
 from strands.models import BedrockModel
 from strands.tools.executors import SequentialToolExecutor
 
+from studycore_runtime.telemetry import ModelUsageLog
+
 
 class ModelCallLimit(HookProvider):
     def __init__(self, limit=12):
@@ -51,6 +53,6 @@ def create_agent(max_model_calls=12, *, vision=False, role="orchestrator", **kwa
         callback_handler=None,
         # A model may request several tools at once; keep save/review/render ordered.
         tool_executor=SequentialToolExecutor(),
-        hooks=[ModelCallLimit(max_model_calls)],
+        hooks=[ModelCallLimit(max_model_calls), ModelUsageLog(role, model_id)],
         **kwargs,
     )
