@@ -155,7 +155,7 @@ class RewriteTests(SectionCase):
         big = section(*GOOD["blocks"], bullets(*[("fact", f"Fact {n}", ["c1"]) for n in range(8)]), FLOW)
         with self.assertLogs(verify.logger, "WARNING"):
             result = self.run_verify(big, verdict("summary", "q1"))
-        self.assertEqual(result["summary"], "The main points of Photosynthesis.")
+        self.assertEqual(result["summary"], brief().claims["c1"])
         self.assertEqual(len(result["cue_questions"]), 2)
         self.assertNotIn("What?", result["cue_questions"])
 
@@ -181,7 +181,7 @@ class RestoreTests(SectionCase):
     def test_a_conflict_note_does_not_tell_which_side_to_learn(self):
         conflict = {"description": "d", "claims": {"c2": "A", "c9": "B"}, "outcome": "slides_win"}
         note = {**NOTE, "claims": ["c2", "c9"]}
-        content = section(bullets(("fact", "First", ["c1", "w1"])), note)
+        content = section(bullets(*[("fact", brief().claims[i], [i]) for i in ("c1", "w1")]), note)
         result = restore_claims(content, brief(conflicts=[conflict]))
         self.assertEqual(result["blocks"][-1]["items"][0]["text"], brief().claims["c2"])
 
@@ -192,6 +192,16 @@ class RestoreTests(SectionCase):
         self.assertEqual(len(result["blocks"]), 20)
         self.assertIn("could not be shown", result["blocks"][-1]["text"])
         SectionContent.model_validate(result)
+
+    def test_a_citation_left_behind_by_a_repair_does_not_count_as_telling(self):
+        cut = bullets(("fact", "A reaction takes time", ["c2"]),
+                      *[("fact", brief().claims[i], [i]) for i in ("c1", "w1")])
+        result = restore_claims(section(cut), brief())
+        self.assertEqual([i["claims"] for i in result["blocks"][-1]["items"]], [["c2"]])
+
+    def test_checker_sees_which_source_makes_each_claim(self):
+        self.run_verify(GOOD, verdict(), said_by={"the web": ["w1"]})
+        self.assertEqual(json.loads(self.call.call_args.args[2])["said_by"], {"the web": ["w1"]})
 
     def test_a_losing_claim_is_not_restored(self):
         conflict = {"description": "d", "claims": {"c2": "A", "c9": "Wrong side"}, "outcome": "slides_win"}

@@ -15,7 +15,13 @@ from studycore_runtime.models.stages import StageOutputError
 from studycore_runtime.notes.grammar import describe
 from studycore_runtime.notes.guide import Block, Overview, QuizItem, SectionContent
 from studycore_runtime.notes.visuals.catalog import ILLUSTRATION_PARTS, Icon
-from studycore_runtime.stages.checks import check_section, finish, items_of, visual_problem
+from studycore_runtime.stages.checks import (
+    check_section,
+    finish,
+    items_of,
+    plain_summary,
+    visual_problem,
+)
 from studycore_runtime.stages.text import shorten
 
 logger = logging.getLogger(__name__)
@@ -37,9 +43,11 @@ Facts
   add takeaways only when the section has more than 6 claims.
 - Put the IDs of the claims behind each item in its claims list. Use every claim that matters;
   merge claims that repeat each other. IDs starting with w were added from the web.
-- Never write a claim ID or page key in the text. Say "the slides", "your notes" or "the web".
+- Never write a claim ID or page key in the text. Say "the slides", "your notes" or "the web"
+  only about claims that said_by lists there.
 - For each conflict write one check_with_prof callout that states both sides and cites both claims.
-  Never state a disputed claim anywhere else.
+  Its outcome says which side won. Also teach a winning claim as a normal fact, as listed in
+  claims. Never state the losing side, or a side of an unresolved conflict, anywhere else.
 - For each open question write one check_with_prof callout with an empty claims list.
 
 Style
@@ -115,12 +123,26 @@ class Brief:
     title: str
     goal: str
     claims: dict[str, str]
+    said_by: dict[str, list[str]] = field(default_factory=dict)
     conflicts: list[dict] = field(default_factory=list)
     open_questions: list[str] = field(default_factory=list)
     suggested_visuals: list[str] = field(default_factory=list)
     figures: list[dict] = field(default_factory=list)
     slide_figure: str | None = None
     photo: str = ""
+
+
+SPEAKERS = {"S": "the slides", "N": "your notes", "D": "the documents", "W": "the web"}
+
+
+def said_by(plan, ids):
+    """Which claims each kind of source makes, so that no statement is credited to the wrong one."""
+    lists = {}
+    for claim in plan.claims:
+        if claim.id in ids:
+            for letter in dict.fromkeys(key[0] for key in claim.sources):
+                lists.setdefault(SPEAKERS[letter], []).append(claim.id)
+    return lists
 
 
 def make_briefs(research, extraction, photos) -> list[Brief]:
@@ -140,6 +162,7 @@ def make_briefs(research, extraction, photos) -> list[Brief]:
             title=section.title,
             goal=section.goal,
             claims={i: texts[i] for i in section.claim_ids if i not in losing},
+            said_by=said_by(plan, section.claim_ids),
             conflicts=[
                 {"description": conflict.description,
                  "claims": {i: texts[i] for i in conflict.claim_ids},
@@ -168,6 +191,7 @@ def request_for(brief, scope, titles):
         "section": {"title": brief.title, "goal": brief.goal},
         "other_sections": [title for title in titles if title != brief.title],
         "claims": brief.claims,
+        "said_by": brief.said_by,
         "conflicts": brief.conflicts,
         "open_questions": brief.open_questions,
         "suggested_visuals": brief.suggested_visuals,
@@ -268,7 +292,7 @@ def parse(reply, brief):
     if section["icon"] not in get_args(Icon):
         section["icon"] = "book"
     if not 1 <= len(section["summary"]) <= 160:
-        section["summary"] = f"The main points of {brief.title}."
+        section["summary"] = plain_summary(brief)
     section["cue_questions"] = [q for q in section["cue_questions"] if len(q) <= 120]
     return section, problems
 
