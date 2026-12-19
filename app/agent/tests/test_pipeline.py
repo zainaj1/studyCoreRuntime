@@ -5,6 +5,7 @@ from strands.types.exceptions import MaxTokensReachedException
 
 from studycore_runtime import pipeline
 from studycore_runtime.models.extraction import Extraction, SourcePage
+from studycore_runtime.models.ledger import LessonPlan
 from studycore_runtime.models.stages import Review, StageOutputError
 from studycore_runtime.services.job_status import JobContext
 
@@ -27,20 +28,32 @@ def extraction(text="Plants make sugar"):
     return Extraction(sources=[page])
 
 
+def lesson():
+    return LessonPlan(
+        title="Photosynthesis", scope="How plants make sugar",
+        sections=[{"id": "sec1", "title": "Basics", "goal": "Explain", "claim_ids": ["c1"]}],
+        claims=[{"id": "c1", "text": "Plants make sugar", "sources": ["N1"],
+                 "source_kind": "notes", "topic": "sec1"}],
+    )
+
+
 class PipelineTests(unittest.TestCase):
     def setUp(self):
         self.stages = MagicMock()
         self.stages.intake_job.return_value = extraction()
+        self.stages.plan_lesson.return_value = lesson()
         self.stages.compose_notes.side_effect = [{"title": f"Draft {i}"} for i in (1, 2, 3)]
         self.stages.review_materials.return_value = APPROVED
         self.stages.assemble_document.return_value = PDF
-        for name in ("intake_job", "compose_notes", "review_materials", "assemble_document"):
+        for name in ("intake_job", "plan_lesson", "compose_notes", "review_materials", "assemble_document"):
             patcher = patch.object(pipeline, name, getattr(self.stages, name))
             patcher.start()
             self.addCleanup(patcher.stop)
 
     def run_pipeline(self):
-        return pipeline.run_pipeline(MagicMock(job=JOB), JOB.job_id)
+        gateway = MagicMock(job=JOB)
+        gateway.call.return_value = {"status": "saved"}
+        return pipeline.run_pipeline(gateway, JOB.job_id)
 
     def order(self):
         return [call[0] for call in self.stages.mock_calls]
@@ -49,7 +62,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(self.run_pipeline().model_dump(), PDF)
         self.assertEqual(
             self.order(),
-            ["intake_job", "compose_notes", "review_materials", "assemble_document"],
+            ["intake_job", "plan_lesson", "compose_notes", "review_materials", "assemble_document"],
         )
 
     def test_rewrite_gets_previous_guide_and_exact_issues(self):
@@ -116,7 +129,7 @@ class PipelineTests(unittest.TestCase):
         before = source.model_dump()
         research = MagicMock()
         research.evidence.return_value = [{"query": "topic"}]
-        pipeline.verify(source, pipeline.Draft(guide={}), research)
+        pipeline.verify(lesson(), source, pipeline.Draft(guide={}), research)
         evidence = self.stages.review_materials.call_args.args[0]
         self.assertEqual(evidence["research"], [{"query": "topic"}])
         self.assertEqual(source.model_dump(), before)
@@ -135,8 +148,9 @@ class PipelineTests(unittest.TestCase):
             session.__exit__.return_value = False
             with (
                 patch.object(pipeline, "create_gateway_client", return_value=session),
-                patch.object(pipeline, "JobGateway"),
+                patch.object(pipeline, "JobGateway") as factory,
             ):
+                factory.return_value.call.return_value = {"status": "saved"}
                 if outcome is None:
                     self.assertEqual(pipeline.run_job(JOB), PDF)
                 else:

@@ -65,6 +65,7 @@ def table(summary):
 
 # --- Offline replay of one fixed job: a notes file and a five-page slide PDF ---
 
+QUESTIONS = ("What is the thylakoid membrane for?", "How does light regulate the Calvin cycle?")
 FACTS = (
     "Photosynthesis takes place in the chloroplast of leaf cells. "
     "The light reactions occur in the thylakoid membrane and release oxygen. "
@@ -102,6 +103,25 @@ PAGES = {
         for n in range(1, 6)
     ]
 }
+PLAN = {
+    "title": "Photosynthesis", "scope": prose(40),
+    "sections": [
+        {"id": f"sec{s}", "title": f"Section {s}", "goal": prose(20),
+         "claim_ids": [f"c{n}" for n in range(s * 9 - 8, s * 9 + 1)],
+         "suggested_visuals": ["process_flow"], "figure_ids": [f"S{s}.1"]}
+        for s in range(1, 6)
+    ],
+    "claims": [
+        {"id": f"c{n}", "text": prose(25, n), "sources": [f"S{(n - 1) // 9 + 1}"],
+         "source_kind": "slide", "topic": f"sec{(n - 1) // 9 + 1}"}
+        for n in range(1, 46)
+    ],
+    "conflicts": [{"claim_ids": ["c1", "c2"], "description": prose(30),
+                   "resolution": "unresolved"}],
+    "gaps": [{"id": f"g{n}", "question": question, "section_id": f"sec{n}",
+              "why_needed": prose(15)}
+             for n, question in enumerate(QUESTIONS, 1)],
+}
 DIAGRAM = {
     "kind": "flowchart", "title": "Two stages", "caption": prose(40), "source_ids": ["slide"],
     "nodes": [{"id": f"N{i}", "label": f"Stage {i}", "x": i / 4, "y": 0.5} for i in range(5)],
@@ -134,6 +154,7 @@ def replies(rejections):
         compose += [("save_guide", {"content": GUIDE}), "The guide is saved."]
     return {
         "intake": [("PageBatch", PAGES)],
+        "plan": [("LessonPlan", PLAN)],
         "write": compose,
         "diagram": [("Diagram", DIAGRAM)],
         "verify": [
