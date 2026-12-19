@@ -54,7 +54,7 @@ class LessonPlan(Evidence):
     course: str | None = Field(default=None, max_length=80)
     scope: str = Field(min_length=1, max_length=400)
     sections: list[OutlineSection] = Field(min_length=1, max_length=8)
-    claims: list[Claim] = Field(min_length=1, max_length=150)
+    claims: list[Claim] = Field(min_length=1, max_length=162)  # 150 planned, 12 from the web
     conflicts: list[Conflict] = Field(default_factory=list, max_length=12)
     gaps: list[Gap] = Field(default_factory=list, max_length=MAX_GAPS)
 

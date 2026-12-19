@@ -147,14 +147,15 @@ def replies(rejections):
     for index in range(len(reviews)):
         if index == 0:
             compose += [
-                ("research_web", {"query": "thylakoid membrane function"}),
-                ("research_web", {"query": "Calvin cycle regulation by light"}),
                 ("create_diagram", {"description": prose(60)}),
             ]
         compose += [("save_guide", {"content": GUIDE}), "The guide is saved."]
     return {
         "intake": [("PageBatch", PAGES)],
         "plan": [("LessonPlan", PLAN)],
+        "research": [("Answers", {"answers": [
+            {"gap_id": gap["id"], "statement": prose(30), "url": "https://example.edu/0"}
+            for gap in PLAN["gaps"]]})],
         "write": compose,
         "diagram": [("Diagram", DIAGRAM)],
         "verify": [

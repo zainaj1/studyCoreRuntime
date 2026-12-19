@@ -1,4 +1,4 @@
-"""Generate one study guide: intake, plan, write, verify, then render. Code decides every step."""
+"""Generate one study guide: intake, plan, research, write, verify, then render. Code decides every step."""
 
 import json
 import logging
@@ -21,6 +21,7 @@ from studycore_runtime.models.stages import (
 )
 from studycore_runtime.services.job_intake import intake_job
 from studycore_runtime.stages.plan import plan_lesson
+from studycore_runtime.stages.research import Research, research_gaps
 from studycore_runtime.telemetry import job_usage
 from studycore_runtime.tools.gateway_client import create_gateway_client
 from studycore_runtime.tools.job_gateway import JobGateway
@@ -38,34 +39,44 @@ def intake(gateway) -> Extraction:
     return intake_job(gateway)
 
 
+def save(gateway, artifact_type, content):
+    receipt = gateway.call("save_artifact", artifact_type=artifact_type, content=content)
+    if receipt.get("status") != "saved":
+        raise RuntimeError(f"The {artifact_type} artifact was not saved")
+
+
 def plan(gateway, extraction: Extraction) -> LessonPlan:
     lesson = plan_lesson(extraction)
-    receipt = gateway.call("save_artifact", artifact_type="plan", content=lesson.model_dump())
-    if receipt.get("status") != "saved":
-        raise RuntimeError("Lesson plan was not saved")
+    save(gateway, "plan", lesson.model_dump())
     return lesson
 
 
+def research(gateway, lesson: LessonPlan, extraction: Extraction, web) -> Research:
+    result = research_gaps(lesson, extraction, web)
+    if lesson.gaps:
+        save(gateway, "research", {"searches": web.evidence(), **result.model_dump(exclude={"plan"})})
+        save(gateway, "plan", result.plan.model_dump())
+    return result
+
+
 def write(
-    gateway, lesson: LessonPlan, extraction: Extraction, research, diagrams,
+    gateway, lesson: Research, extraction: Extraction, diagrams,
     previous: Draft | None, review: Review | None,
 ) -> Draft:
     guide = compose_notes(
         gateway,
-        {**extraction.model_dump(), "lesson_plan": lesson.model_dump()},
+        {**extraction.model_dump(), "lesson_plan": lesson.model_dump(mode="json")},
         json.dumps(review.issues) if review else "",
-        research=research,
         diagrams=diagrams,
         previous_guide=previous.guide if previous else None,
     )
     return Draft(guide=guide)
 
 
-def verify(lesson: LessonPlan, extraction: Extraction, draft: Draft, research) -> Review:
+def verify(lesson: Research, extraction: Extraction, draft: Draft) -> Review:
     evidence = {
         **extraction.model_dump(),
         "lesson_plan": lesson.model_dump(),
-        "research": research.evidence(),
     }
     return review_materials(evidence, draft.guide)
 
@@ -106,19 +117,21 @@ def run_pipeline(gateway, job_id) -> PdfArtifact:
         extraction = intake(gateway)
     with stage("plan", job_id):
         lesson = plan(gateway, extraction)
-    research = WebResearch(search_fn=gateway.search_web)
+    web = WebResearch(search_fn=gateway.search_web)
+    with stage("research", job_id):
+        lesson = research(gateway, lesson, extraction, web)
     diagrams = DiagramBuilder()
     draft = review = None
     for _ in range(MAX_DRAFTS):
         written = attempt(
             "write", job_id,
-            lambda: write(gateway, lesson, extraction, research, diagrams, draft, review),
+            lambda: write(gateway, lesson, extraction, diagrams, draft, review),
         )
         if written is None:
             continue
         draft, verdict = written, None
         for _ in range(MAX_VERDICT_ATTEMPTS):
-            verdict = attempt("verify", job_id, lambda: verify(lesson, extraction, draft, research))
+            verdict = attempt("verify", job_id, lambda: verify(lesson, extraction, draft))
             if verdict is not None:
                 break
         if verdict is None:
@@ -131,7 +144,7 @@ def run_pipeline(gateway, job_id) -> PdfArtifact:
         "workflow_incomplete job_id=%s has_draft=%s has_verdict=%s open_issues=%s "
         "research_attempts=%s",
         job_id, draft is not None, review is not None,
-        len(review.issues) if review else 0, research.attempts,
+        len(review.issues) if review else 0, web.attempts,
     )
     raise RuntimeError("Workflow ended without an approved PDF")
 

@@ -40,6 +40,7 @@ class ModelCallLimit(HookProvider):
 MODEL_DEFAULTS = {
     "intake": ("us.anthropic.claude-sonnet-4-6", 8192),
     "plan": ("us.anthropic.claude-sonnet-4-6", 16384),
+    "research": ("us.anthropic.claude-haiku-4-5-20251001-v1:0", 4096),
     "write": ("us.anthropic.claude-sonnet-4-6", 8192),
     "diagram": ("us.anthropic.claude-sonnet-4-6", 4096),
     "verify": ("us.anthropic.claude-haiku-4-5-20251001-v1:0", 4096),
