@@ -4,6 +4,7 @@ from unittest.mock import MagicMock, patch
 from strands.types.exceptions import MaxTokensReachedException
 
 from studycore_runtime import pipeline
+from studycore_runtime.models.extraction import Extraction, SourcePage
 from studycore_runtime.models.stages import Review, StageOutputError
 from studycore_runtime.services.job_status import JobContext
 
@@ -21,10 +22,15 @@ PDF = {
 }
 
 
+def extraction(text="Plants make sugar"):
+    page = SourcePage(key="N1", source_id="source", file_name="notes.txt", kind="notes", text=text)
+    return Extraction(sources=[page])
+
+
 class PipelineTests(unittest.TestCase):
     def setUp(self):
         self.stages = MagicMock()
-        self.stages.intake_job.return_value = {"sources": [{"source_id": "source"}]}
+        self.stages.intake_job.return_value = extraction()
         self.stages.compose_notes.side_effect = [{"title": f"Draft {i}"} for i in (1, 2, 3)]
         self.stages.review_materials.return_value = APPROVED
         self.stages.assemble_document.return_value = PDF
@@ -106,18 +112,18 @@ class PipelineTests(unittest.TestCase):
         self.assertNotIn("private", str(logs.output))
 
     def test_verifier_gets_web_evidence_without_changing_the_extraction(self):
-        extraction = pipeline.Extraction(sources=[{"source_id": "source"}])
+        source = extraction()
+        before = source.model_dump()
         research = MagicMock()
         research.evidence.return_value = [{"query": "topic"}]
-        pipeline.verify(extraction, pipeline.Draft(guide={}), research)
+        pipeline.verify(source, pipeline.Draft(guide={}), research)
         evidence = self.stages.review_materials.call_args.args[0]
         self.assertEqual(evidence["research"], [{"query": "topic"}])
-        self.assertEqual(extraction.model_dump(), {"sources": [{"source_id": "source"}]})
+        self.assertEqual(source.model_dump(), before)
 
     def test_validation_errors_do_not_quote_source_material(self):
-        self.stages.intake_job.return_value = {"sources": "private notes"}
-        with self.assertLogs(pipeline.logger), self.assertRaises(ValueError) as caught:
-            self.run_pipeline()
+        with self.assertRaises(ValueError) as caught:
+            extraction(text=["private notes"])
         self.assertNotIn("private", str(caught.exception))
 
     def test_gateway_session_closes_after_success_and_failure(self):

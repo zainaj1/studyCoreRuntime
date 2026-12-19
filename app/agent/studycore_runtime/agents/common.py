@@ -8,10 +8,20 @@ from strands import Agent
 from strands.hooks import BeforeModelCallEvent, HookProvider
 from strands.models import BedrockModel
 from strands.tools.executors import SequentialToolExecutor
+from strands.types.exceptions import (
+    EventLoopException,
+    MaxTokensReachedException,
+    StructuredOutputException,
+)
 
+from studycore_runtime.models.stages import StageOutputError
 from studycore_runtime.telemetry import ModelUsageLog
 
 logger = logging.getLogger(__name__)
+
+
+class ModelCallBudgetExceeded(RuntimeError):
+    pass
 
 
 class ModelCallLimit(HookProvider):
@@ -24,11 +34,11 @@ class ModelCallLimit(HookProvider):
     def before_model(self, event):
         self.remaining -= 1
         if self.remaining < 0:
-            raise RuntimeError("Model call budget exceeded")
+            raise ModelCallBudgetExceeded("Model call budget exceeded")
 
 
 MODEL_DEFAULTS = {
-    "intake": ("us.anthropic.claude-sonnet-4-6", 4096),
+    "intake": ("us.anthropic.claude-sonnet-4-6", 8192),
     "write": ("us.anthropic.claude-sonnet-4-6", 8192),
     "diagram": ("us.anthropic.claude-sonnet-4-6", 4096),
     "verify": ("us.anthropic.claude-haiku-4-5-20251001-v1:0", 4096),
@@ -69,3 +79,32 @@ def create_agent(max_model_calls=12, *, role, **kwargs):
         hooks=[ModelCallLimit(max_model_calls), ModelUsageLog(role, model_id)],
         **kwargs,
     )
+
+
+# One answer, plus room to correct a reply that does not match the schema.
+STRUCTURED_CALLS = 2
+
+
+def structured_call(role, system_prompt, content, output_model, *, cache=False):
+    """Ask once for one typed answer. There are no tools, so the model cannot act.
+
+    Raises StageOutputError when the model answers but not usably, so a stage can retry.
+    """
+    system = system_prompt
+    if cache:
+        # Covers the output schema too, which precedes the system prompt in the request.
+        system = [{"text": system_prompt}, {"cachePoint": {"type": "default"}}]
+    agent = create_agent(STRUCTURED_CALLS, role=role, tools=[], system_prompt=system)
+    try:
+        answer = agent(content, structured_output_model=output_model).structured_output
+    except Exception as exc:
+        cause = exc
+        while isinstance(cause, EventLoopException):
+            cause = cause.original_exception
+        unusable = (MaxTokensReachedException, StructuredOutputException, ModelCallBudgetExceeded)
+        if isinstance(cause, unusable):
+            raise StageOutputError(f"No usable {role} output: {type(cause).__name__}") from None
+        raise
+    if not isinstance(answer, output_model):
+        raise StageOutputError(f"No structured {role} output")
+    return answer

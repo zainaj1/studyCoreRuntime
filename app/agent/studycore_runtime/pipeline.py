@@ -11,9 +11,9 @@ from studycore_runtime.agents.composition_agent import compose_notes
 from studycore_runtime.agents.diagram_agent import DiagramBuilder
 from studycore_runtime.agents.document_agent import assemble_document
 from studycore_runtime.agents.review_agent import review_materials
+from studycore_runtime.models.extraction import Extraction
 from studycore_runtime.models.stages import (
     Draft,
-    Extraction,
     PdfArtifact,
     Review,
     StageOutputError,
@@ -33,7 +33,7 @@ UNUSABLE_OUTPUT = (StageOutputError, StructuredOutputException, MaxTokensReached
 
 
 def intake(gateway) -> Extraction:
-    return Extraction.model_validate(intake_job(gateway))
+    return intake_job(gateway)
 
 
 def write(
