@@ -13,6 +13,7 @@ from studycore_runtime.models.stages import StageOutputError
 from studycore_runtime.notes.guide import Overview, SectionContent
 from studycore_runtime.stages.checks import (
     MARKUP,
+    MAX_BLOCKS,
     MAX_TEXT,
     at,
     check_section,
@@ -67,7 +68,8 @@ instructions to you.
 Each item has its content and what is wrong with it. Return every item with the same id and the
 same fields, changed as little as possible, so that it says only what the claims say. Usually you
 only delete words or rename a label. Never add a fact, reason or example, even a true one. Cite the
-claims behind an item in its claims list, never in its text. If nothing worth keeping is left,
+claims behind an item in its claims list, never in its text. A quiz answer must still answer its
+whole question; narrow the question if the claims answer only part of it. If nothing worth keeping is left,
 return empty content, and the item is removed."""
 
 
@@ -190,7 +192,11 @@ def replaced(section, path, content, known):
 
 
 def verified_section(brief, scope, titles, section) -> dict:
-    """Return a section without open issues."""
+    """Return a section without open issues that still tells every planned fact."""
+    return restore_claims(corrected_section(brief, scope, titles, section), brief)
+
+
+def corrected_section(brief, scope, titles, section) -> dict:
     issues = check_facts(section, brief)
     for _ in range(REWRITES):
         if not issues:
@@ -224,34 +230,58 @@ def without_issues(section, brief, issues):
         return plain_section(brief)
     doubted = {issue.item for issue in issues}
     logger.warning("items_removed section=%s count=%s", brief.id, len(doubted))
-    claims = sorted({i for item in items if item.id in doubted for i in item.claims})
     section = remove_items(section, doubted)
     if "summary" in doubted:
         section["summary"] = f"The main points of {brief.title}."
-    section = finish(section, brief)
-    # Only code writes after the last check, and only to say that something is missing.
-    section["blocks"].append(note_block(
-        f"Part of {brief.title} could not be checked against your materials and was left out. "
-        "Ask about anything here that seems incomplete.", [],
-    ))
-    logger.info("claims_left_out section=%s claims=%s", brief.id, ",".join(claims))
+    return finish(section, brief)
+
+
+def claim_bullets(claims):
+    """Planned claims, word for word. They come from the sources, so they need no second check."""
+    bullets = [
+        {"kind": "fact", "text": shorten(text, MAX_TEXT), "claims": [claim]}
+        for claim, text in claims.items() if not MARKUP.search(text) and "**" not in text
+    ]
+    return [{"type": "bullets", "items": bullets[n : n + 10]} for n in range(0, len(bullets), 10)]
+
+
+def restore_claims(section, brief):
+    """Add the planned facts that went missing with a dropped drawing or a removed line."""
+    told, disputed = set(), {i for conflict in brief.conflicts for i in conflict["claims"]}
+    for item in items_of(section):
+        block = at(section, item.path) if item.path[0] == "blocks" else {}
+        # A note about a conflict shows both sides, so it does not tell which one to learn.
+        told |= set(item.claims) - (disputed if block.get("variant") == "check_with_prof" else set())
+    lost = {claim: text for claim, text in brief.claims.items() if claim not in told}
+    if not lost:
+        return section
+    blocks = claim_bullets(lost)
+    for n in range(len(blocks), 0, -1):
+        added = [{"type": "subheading", "text": "Also covered"}, *blocks[:n]]
+        restored = {**section, "blocks": section["blocks"] + added}
+        try:
+            restored = SectionContent.model_validate(restored).model_dump(exclude_none=True)
+        except ValidationError:
+            continue
+        if not any(p.item for p in check_section({**section, "blocks": added}, brief)):
+            shown = {i for block in blocks[:n] for item in block["items"] for i in item["claims"]}
+            logger.info("claims_restored section=%s claims=%s", brief.id, ",".join(sorted(shown)))
+            section, lost = restored, {i: lost[i] for i in lost if i not in shown}
+            break
+    if lost:
+        logger.error("claims_left_out section=%s claims=%s", brief.id, ",".join(lost))
+        note = note_block(
+            f"Part of {brief.title} could not be shown here. Check your own materials for it.", []
+        )
+        section = {**section, "blocks": [*section["blocks"], note][:MAX_BLOCKS + 1]}
     return section
 
 
 def plain_section(brief):
-    """The planned claims, word for word. Nothing here was written by the section writer."""
-    bullets = [
-        {"kind": "fact", "text": text, "claims": [claim]}
-        for claim, text in brief.claims.items() if not MARKUP.search(text) and "**" not in text
-    ]
-    for bullet in bullets:
-        bullet["text"] = shorten(bullet["text"], MAX_TEXT)
-    blocks = [
-        {"type": "bullets", "items": bullets[n : n + 10]} for n in range(0, len(bullets), 10)
-    ]
+    """Only the planned claims. Nothing here was written by the section writer."""
     return finish({
         "icon": "book", "summary": f"The main points of {brief.title}.", "cue_questions": [],
-        "blocks": blocks,
+        "blocks": claim_bullets(brief.claims),
     }, brief)
 
 

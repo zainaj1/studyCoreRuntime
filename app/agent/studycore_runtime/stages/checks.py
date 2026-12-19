@@ -232,6 +232,10 @@ def remove_items(section, names):
         for key in ("items", "steps", "rows", "callouts"):
             if isinstance(block.get(key), list):
                 kept = [v for n, v in enumerate(block[key]) if ("blocks", b, key, n) not in doomed]
+                if key == "rows" and len(kept) < len(block[key]):
+                    # The caption describes the whole table, and one row compares nothing.
+                    block = {**block, "caption": None}
+                    kept = kept if len(kept) > 1 else []
                 block = {**block, key: kept}
                 if key == "callouts" and len(kept) == 1:
                     block = kept[0]

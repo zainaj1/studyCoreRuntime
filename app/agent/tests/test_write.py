@@ -42,6 +42,16 @@ GOOD = section(bullets(("fact", "Light reactions come first", ["c1"]),
                        ("example", "It takes 20 minutes", ["c2"])), FLOW)
 
 
+class TableTests(unittest.TestCase):
+    def test_a_table_that_lost_rows_loses_its_caption_and_one_row_is_no_table(self):
+        rows = [{"label": f"R{n}", "cells": ["a", "b"], "claims": ["c1"]} for n in range(3)]
+        table = {"type": "comparison_table", "columns": ["A", "B"], "rows": rows, "caption": "All three"}
+        content = section(table, FLOW)
+        kept = checks.remove_items(content, {"b1.1"})["blocks"][0]
+        self.assertEqual((len(kept["rows"]), kept["caption"]), (2, None))
+        self.assertEqual(checks.remove_items(content, {"b1.1", "b1.2"})["blocks"], [FLOW])
+
+
 class CheckTests(unittest.TestCase):
     def problems(self, content, **changes):
         return [(p.item, p.text) for p in checks.check_section(content, brief(**changes))]

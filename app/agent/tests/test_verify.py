@@ -6,7 +6,16 @@ from unittest.mock import patch
 from studycore_runtime.models.stages import StageOutputError
 from studycore_runtime.notes.guide import Overview, SectionContent
 from studycore_runtime.stages import verify
-from studycore_runtime.stages.verify import Issue, Repaired, Repairs, Verdict, verified_overview, verified_section
+from studycore_runtime.stages.verify import (
+    Issue,
+    Repaired,
+    Repairs,
+    Verdict,
+    corrected_section,
+    restore_claims,
+    verified_overview,
+    verified_section,
+)
 from tests.test_write import FLOW, GOOD, NOTE, brief, bullets, section
 
 CITED = {"text": "Plants make sugar.", "claims": ["c1"]}
@@ -31,7 +40,7 @@ class SectionCase(unittest.TestCase):
 
     def run_verify(self, content, *verdicts, **changes):
         self.call.side_effect = verdicts
-        return verified_section(brief(**changes), "Scope", ["Photosynthesis"], copy.deepcopy(content))
+        return corrected_section(brief(**changes), "Scope", ["Photosynthesis"], copy.deepcopy(content))
 
 
 # As the writer stage returns it, with defaults filled in.
@@ -107,7 +116,7 @@ class RewriteTests(SectionCase):
         self.assertEqual(issues, ['"It takes 20 minutes": Not in the claims Fix: Say less'])
         self.assertEqual(self.call.call_count, 2)
 
-    def test_after_two_rewrites_the_doubted_item_is_removed_and_noted(self):
+    def test_after_two_rewrites_the_doubted_item_is_removed(self):
         self.rewrite.side_effect = lambda *_, **__: copy.deepcopy(GOOD)
         with self.assertLogs(verify.logger, "WARNING"):
             result = self.run_verify(GOOD, *[verdict("b1.2")] * 3)
@@ -115,8 +124,6 @@ class RewriteTests(SectionCase):
         text = json.dumps(result)
         self.assertNotIn("20 minutes", text)
         self.assertIn("Light reactions come first", text)
-        self.assertEqual(result["blocks"][-1]["variant"], "check_with_prof")
-        self.assertIn("left out", result["blocks"][-1]["text"])
 
     def test_a_mostly_wrong_section_becomes_its_plain_claims(self):
         self.rewrite.side_effect = lambda *_, **__: copy.deepcopy(GOOD)
@@ -151,6 +158,44 @@ class RewriteTests(SectionCase):
         self.assertEqual(result["summary"], "The main points of Photosynthesis.")
         self.assertEqual(len(result["cue_questions"]), 2)
         self.assertNotIn("What?", result["cue_questions"])
+
+
+class RestoreTests(SectionCase):
+    """Every planned fact reaches the student, whatever was dropped on the way."""
+
+    def test_fact_of_a_removed_item_returns_word_for_word(self):
+        self.rewrite.side_effect = StageOutputError("nothing")
+        self.call.side_effect = [verdict("b1.2"), StageOutputError("nothing")]
+        with self.assertLogs(verify.logger, "WARNING"):
+            result = verified_section(brief(), "Scope", ["Photosynthesis"], copy.deepcopy(WRITTEN))
+        self.assertNotIn("It takes 20 minutes", json.dumps(result))
+        heading, facts = result["blocks"][-2:]
+        self.assertEqual(heading["text"], "Also covered")
+        self.assertEqual([(i["text"], i["claims"]) for i in facts["items"]],
+                         [(brief().claims[i], [i]) for i in ("c2", "w1")])
+
+    def test_a_complete_section_is_unchanged(self):
+        full = section(*GOOD["blocks"], bullets(("fact", "Rubisco fixes carbon", ["w1"])))
+        self.assertIs(restore_claims(full, brief()), full)
+
+    def test_a_conflict_note_does_not_tell_which_side_to_learn(self):
+        conflict = {"description": "d", "claims": {"c2": "A", "c9": "B"}, "outcome": "slides_win"}
+        note = {**NOTE, "claims": ["c2", "c9"]}
+        content = section(bullets(("fact", "First", ["c1", "w1"])), note)
+        result = restore_claims(content, brief(conflicts=[conflict]))
+        self.assertEqual(result["blocks"][-1]["items"][0]["text"], brief().claims["c2"])
+
+    def test_what_cannot_be_shown_is_said_to_be_missing(self):
+        full = section(*[FLOW] * 19)
+        with self.assertLogs(verify.logger, "ERROR"):
+            result = restore_claims(full, brief())
+        self.assertEqual(len(result["blocks"]), 20)
+        self.assertIn("could not be shown", result["blocks"][-1]["text"])
+        SectionContent.model_validate(result)
+
+    def test_a_losing_claim_is_not_restored(self):
+        conflict = {"description": "d", "claims": {"c2": "A", "c9": "Wrong side"}, "outcome": "slides_win"}
+        self.assertNotIn("Wrong side", json.dumps(restore_claims(GOOD, brief(conflicts=[conflict]))))
 
 
 class OverviewTests(unittest.TestCase):
