@@ -1,6 +1,5 @@
 import os
 import unittest
-from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from studycore_runtime.agents.common import (
@@ -10,8 +9,6 @@ from studycore_runtime.agents.common import (
     warn_about_retired_settings,
 )
 from studycore_runtime.agents.common import logger as common_logger
-from studycore_runtime.agents.diagram_agent import DiagramBuilder
-from studycore_runtime.models.diagrams import Diagram
 from studycore_runtime.tools.web_research import WebResearch
 
 
@@ -73,18 +70,20 @@ class ResearchTests(unittest.TestCase):
             patch.dict(os.environ, {}, clear=True),
             patch("studycore_runtime.agents.common.boto3.Session"),
             patch("studycore_runtime.agents.common.BedrockModel") as model,
-            patch("studycore_runtime.agents.common.Agent"),
+            patch("studycore_runtime.agents.common.Agent") as agent,
         ):
             for role, (model_id, tokens) in MODEL_DEFAULTS.items():
                 create_agent(role=role)
                 self.assertEqual(model.call_args.kwargs["model_id"], model_id)
                 self.assertEqual(model.call_args.kwargs["max_tokens"], tokens)
+                # Strands prints replies to the console unless told otherwise.
+                self.assertIsNone(agent.call_args.kwargs["callback_handler"])
             with patch.dict(
                 os.environ,
-                {"BEDROCK_MODEL_ID": "legacy", "BEDROCK_DIAGRAM_MODEL_ID": "diagram"},
+                {"BEDROCK_MODEL_ID": "legacy", "BEDROCK_WRITE_MODEL_ID": "writer"},
             ):
-                create_agent(role="diagram")
-                self.assertEqual(model.call_args.kwargs["model_id"], "diagram")
+                create_agent(role="write")
+                self.assertEqual(model.call_args.kwargs["model_id"], "writer")
                 create_agent(role="verify")
                 self.assertEqual(model.call_args.kwargs["model_id"], "legacy")
 
@@ -95,30 +94,8 @@ class ResearchTests(unittest.TestCase):
             self.assertEqual(model_id_for("write"), "all")
             os.environ["BEDROCK_INTAKE_MODEL_ID"] = "new"
             self.assertEqual(model_id_for("intake"), "new")
-        retired = {"BEDROCK_ORCHESTRATOR_MODEL_ID": "old"}
+        retired = {"BEDROCK_ORCHESTRATOR_MODEL_ID": "old", "BEDROCK_DIAGRAM_MODEL_ID": "old"}
         with patch.dict(os.environ, retired, clear=True), self.assertLogs(common_logger) as logs:
             warn_about_retired_settings()
         self.assertIn("BEDROCK_ORCHESTRATOR_MODEL_ID", logs.output[0])
-
-    def test_diagram_specialist_is_bounded_and_cached(self):
-        diagram = Diagram(
-            kind="flowchart",
-            title="Process",
-            caption="Source redraw",
-            source_ids=["source"],
-            nodes=[{"id": "A", "label": "Start", "x": 0, "y": 0}],
-        )
-        builder = DiagramBuilder(limit=1)
-        tool = builder.as_tool({"sources": []})
-        with patch(
-            "studycore_runtime.agents.diagram_agent.create_agent",
-            return_value=MagicMock(
-                return_value=SimpleNamespace(structured_output=diagram)
-            ),
-        ) as agent:
-            self.assertEqual(tool("Draw the process"), diagram.model_dump())
-            tool("Draw the process")
-            agent.assert_called_once()
-            self.assertEqual(agent.call_args.kwargs["role"], "diagram")
-            self.assertTrue(tool("Draw a different process")["budget_exhausted"])
-            agent.assert_called_once()
+        self.assertIn("BEDROCK_DIAGRAM_MODEL_ID", logs.output[1])

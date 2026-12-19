@@ -1,6 +1,6 @@
 """Typed inputs and outputs of the pipeline stages."""
 
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -12,15 +12,6 @@ class StageOutputError(RuntimeError):
 class StageModel(BaseModel):
     # Validation errors reach the logs; they must not quote source material.
     model_config = ConfigDict(hide_input_in_errors=True)
-
-
-class Draft(StageModel):
-    guide: dict[str, Any]
-
-
-class Review(StageModel):
-    approved: bool
-    issues: list[str] = Field(default_factory=list, max_length=20)
 
 
 class PdfArtifact(StageModel):
