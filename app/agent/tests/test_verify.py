@@ -203,6 +203,9 @@ class RestoreTests(SectionCase):
         self.run_verify(GOOD, verdict(), said_by={"the web": ["w1"]})
         self.assertEqual(json.loads(self.call.call_args.args[2])["said_by"], {"the web": ["w1"]})
 
+    def test_a_fact_shared_with_another_section_returns_only_at_home(self):
+        self.assertIs(restore_claims(GOOD, brief(borrowed={"w1", "c2"})), GOOD)
+
     def test_a_losing_claim_is_not_restored(self):
         conflict = {"description": "d", "claims": {"c2": "A", "c9": "Wrong side"}, "outcome": "slides_win"}
         self.assertNotIn("Wrong side", json.dumps(restore_claims(GOOD, brief(conflicts=[conflict]))))
