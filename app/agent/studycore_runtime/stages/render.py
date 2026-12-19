@@ -11,7 +11,7 @@ def save(gateway, artifact_type, content):
 
 def render_guide(gateway, guide) -> PdfArtifact:
     save(gateway, "study_guide", guide)
-    result = PdfArtifact.model_validate(gateway.call("generate_pdf", sources=gateway.sources))
+    result = PdfArtifact.model_validate(gateway.call("generate_pdf"))
     if (
         result.job_id != gateway.job.job_id
         or result.artifact_key != gateway.job.prefix + "outputs/study-guide.pdf"
