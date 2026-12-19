@@ -83,7 +83,7 @@ class SearchGatewayTests(unittest.TestCase):
         if include_search:
             names.append(
                 SimpleNamespace(
-                    tool_name="target-web-search-keu7ew___WebSearch",
+                    tool_name="web-search___WebSearch",
                     tool_spec={
                         "inputSchema": {
                             "json": {
@@ -125,7 +125,7 @@ class SearchGatewayTests(unittest.TestCase):
             }
             self.assertEqual(gateway.search_web("topic"), body["results"])
             args = client.call_tool_sync.call_args.args
-            self.assertEqual(args[1], "target-web-search-keu7ew___WebSearch")
+            self.assertEqual(args[1], "web-search___WebSearch")
             self.assertEqual(args[2], {"query": "topic", "maxResults": 5})
 
     def test_search_rejects_tool_error_and_malformed_result(self):

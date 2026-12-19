@@ -1,5 +1,5 @@
 import { AgentCoreApplication, type AgentCoreApplicationProps } from '@aws/agentcore-cdk';
-import { Stack, type StackProps } from 'aws-cdk-lib';
+import { CfnOutput, Stack, type StackProps } from 'aws-cdk-lib';
 import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { Construct } from 'constructs';
 
@@ -21,13 +21,19 @@ export class AgentCoreStack extends Stack {
     this.application = new AgentCoreApplication(this, 'Application', props.application);
 
     const agent = this.application.runtime('agent');
-    agent.addEnvironmentVariable(
-      'GATEWAY_URL',
-      'https://studycore-dev-tools-pmogub19jp.gateway.bedrock-agentcore.us-east-2.amazonaws.com/mcp',
-    );
-    agent.addEnvironmentVariable('GATEWAY_REGION', 'us-east-2');
-    agent.addEnvironmentVariable('DOCUMENTS_BUCKET', 'studycore-dev-storage-documents7e5b2978-vj9xxmdyvi4y');
-    agent.addEnvironmentVariable('TOOL_TARGET_PREFIX', 'studycore-dev');
+    new CfnOutput(this, 'RuntimeArn', { value: agent.runtimeArn });
+    const required = (name: string): string => {
+      const value = process.env[name]?.trim();
+      if (!value) throw new Error(`Set ${name} from the tools stack outputs before synthesis`);
+      return value;
+    };
+    const bucket = required('DOCUMENTS_BUCKET');
+    const gatewayUrl = required('GATEWAY_URL');
+    const gatewayId = new URL(gatewayUrl).hostname.split('.')[0];
+    agent.addEnvironmentVariable('GATEWAY_URL', gatewayUrl);
+    agent.addEnvironmentVariable('GATEWAY_REGION', this.region);
+    agent.addEnvironmentVariable('DOCUMENTS_BUCKET', bucket);
+    agent.addEnvironmentVariable('TOOL_TARGET_PREFIX', process.env.TOOL_TARGET_PREFIX || 'studycore-dev');
     const defaults: Record<string, string> = {
       ORCHESTRATOR: 'us.anthropic.claude-haiku-4-5-20251001-v1:0',
       VISION: 'us.anthropic.claude-sonnet-4-6',
@@ -42,10 +48,10 @@ export class AgentCoreStack extends Stack {
     }
     agent.addEnvironmentVariable(
       'WEB_SEARCH_TOOL_NAME',
-      process.env.WEB_SEARCH_TOOL_NAME || 'target-web-search-keu7ew___WebSearch',
+      required('WEB_SEARCH_TOOL_NAME'),
     );
 
-    const jobArn = 'arn:aws:s3:::studycore-dev-storage-documents7e5b2978-vj9xxmdyvi4y/users/*/jobs/*';
+    const jobArn = `arn:${this.partition}:s3:::${bucket}/users/*/jobs/*`;
     agent.addToRolePolicy(new PolicyStatement({
       actions: ['s3:GetObject', 's3:PutObject'],
       resources: [`${jobArn}/status.json`],
@@ -58,7 +64,7 @@ export class AgentCoreStack extends Stack {
       actions: ['bedrock-agentcore:InvokeGateway'],
       resources: [this.formatArn({
         service: 'bedrock-agentcore', resource: 'gateway',
-        resourceName: 'studycore-dev-tools-pmogub19jp',
+        resourceName: gatewayId,
       })],
     }));
   }

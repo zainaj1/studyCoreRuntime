@@ -32,7 +32,7 @@ class JobGateway:
                 "Gateway is missing required tools: " + ", ".join(sorted(missing))
             )
         self.web_search_name = os.getenv(
-            "WEB_SEARCH_TOOL_NAME", "target-web-search-keu7ew___WebSearch"
+            "WEB_SEARCH_TOOL_NAME", "web-search___WebSearch"
         )
         search = available.get(self.web_search_name)
         self.web_search_available = search is not None

@@ -1,13 +1,10 @@
 {
   "name": "agentcore-cdk-app",
   "version": "0.1.0",
-  "bin": {
-    "cdk": "dist/bin/cdk.js"
-  },
   "scripts": {
     "build": "tsc",
     "watch": "tsc -w",
-    "cdk": "npm run build && cdk",
+    "cdk": "npm run build && node node_modules/aws-cdk/bin/cdk",
     "clean": "rm -rf dist"
   },
   "devDependencies": {

@@ -123,7 +123,7 @@ class StatusTests(unittest.TestCase):
             for payload in (
                 {"prompt": "hello"},
                 {"userId": JOB.user_id, "jobId": JOB.job_id, "files": []},
-                {"userId": "alice", "jobId": JOB.job_id},
+                {"userId": "not-a-uuid", "jobId": JOB.job_id},
             ):
                 with self.assertRaises(ValueError):
                     runtime.invoke(payload)

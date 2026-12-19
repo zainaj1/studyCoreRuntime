@@ -10,10 +10,9 @@ __pycache__/
 # Node
 node_modules/
 
-# AgentCore CLI state (ignore local scratch like traces/logs, but commit the
-# deployed-state binding so a target's stack + credential ARNs are shared)
-agentcore/.cli/*
-!agentcore/.cli/deployed-state.json
+# Account-specific deployment state stays local.
+agentcore/.cli/
+agentcore/aws-targets.json
 
 # AgentCore build cache (CodeZip dependency staging)
 agentcore/.cache/
