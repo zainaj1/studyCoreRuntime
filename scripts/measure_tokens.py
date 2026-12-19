@@ -40,7 +40,7 @@ def summarize(records):
     stages = {}
     for record in records:
         row = stages.setdefault(record["stage"], {"calls": 0, **dict.fromkeys(FIELDS, 0)})
-        row["calls"] += 1
+        row["calls"] += record.get("stop_reason") != "error"
         for field in FIELDS:
             row[field] += record[field]
     total = {key: sum(row[key] for row in stages.values()) for key in ("calls", *FIELDS)}
@@ -152,7 +152,7 @@ def section_reply(request):
 def overview_reply(_):
     cited = {"text": prose(45), "claims": ["c3"]}
     quiz = [{"question": prose(14, n), "answer": prose(14, n), "claims": ["c3"]} for n in range(4)]
-    return "Overview", {"subtitle": "Light in, sugar out", "tldr": cited, "summary": cited,
+    return "OverviewReply", {"subtitle": "Light in, sugar out", "tldr": cited, "summary": cited,
                         "self_quiz": quiz}
 
 
@@ -167,6 +167,9 @@ def replies(rejections):
     waiting = {"issues": [["b1.1", "b2"]] * rejections}
 
     def write(request):
+        if "items" in request:
+            return "Repairs", {"items": [
+                {"id": item["id"], "content": item["content"]} for item in request["items"]]}
         return overview_reply(request) if "sections" in request else section_reply(request)
 
     def verify(request):

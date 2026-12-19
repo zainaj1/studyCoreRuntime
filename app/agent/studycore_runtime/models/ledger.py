@@ -84,6 +84,14 @@ def losing_claims(plan):
     return losers
 
 
+def allowed_resolution(conflict, claims):
+    """The outcome that source precedence leaves for a conflict between known claims."""
+    kinds = {claims[i].source_kind for i in conflict.claim_ids}
+    if len(kinds) == 1 or not kinds & {"slide", "notes"}:
+        return "unresolved"
+    return "slides_win" if "slide" in kinds else "notes_win"
+
+
 def plan_problems(plan, extraction):
     """Everything wrong with a plan, phrased so the model can correct it."""
     pages = {page.key for page in extraction.sources}
@@ -111,29 +119,55 @@ def plan_problems(plan, extraction):
         if unknown or repeated(conflict.claim_ids):
             problems.append(f"The conflict between {name} needs two or more different, known claims")
             continue
-        kinds = {claims[i].source_kind for i in conflict.claim_ids}
-        allowed = {"unresolved"} if len(kinds) == 1 or not kinds & {"slide", "notes"} else (
-            {"slides_win"} if "slide" in kinds else {"notes_win"}
-        )
-        if conflict.resolution not in allowed:
-            problems.append(f"The conflict between {name} must be {' or '.join(sorted(allowed))}")
+        allowed = allowed_resolution(conflict, claims)
+        if conflict.resolution != allowed:
+            problems.append(f"The conflict between {name} must be {allowed}")
     return problems
 
 
+def reserve_web_ids(plan):
+    """IDs starting with w belong to web claims, which research adds later. Rename any used here."""
+    taken = {claim.id for claim in plan.claims}
+    free = (f"c{n}" for n in range(1, 1000) if f"c{n}" not in taken)
+    new = {claim.id: claim.id if claim.id[0] == "c" else next(free) for claim in plan.claims}
+    if all(old == now for old, now in new.items()):
+        return plan
+    return plan.model_copy(update={
+        "claims": [c.model_copy(update={"id": new[c.id]}) for c in plan.claims],
+        "sections": [
+            s.model_copy(update={"claim_ids": [new.get(i, i) for i in s.claim_ids]})
+            for s in plan.sections
+        ],
+        "conflicts": [
+            c.model_copy(update={"claim_ids": [new.get(i, i) for i in c.claim_ids]})
+            for c in plan.conflicts
+        ],
+    })
+
+
 def normalize_plan(plan, extraction):
-    """Set what code knows better than the model: source kinds and section membership."""
+    """Set what code knows better than the model, so a small slip never costs a second plan."""
+    plan = reserve_web_ids(plan)
     kinds = {page.key: page.kind for page in extraction.sources}
     claims = []
     for claim in plan.claims:
         known = [kinds[key] for key in claim.sources if key in kinds]
         best = min(known, key=PRECEDENCE.index, default=claim.source_kind)
         claims.append(claim.model_copy(update={"source_kind": best}))
+    known, figures = {claim.id: claim for claim in claims}, figures_by_id(extraction)
     sections = []
     for section in plan.sections:
         members = [claim.id for claim in claims if claim.topic == section.id]
-        ids = list(dict.fromkeys([*section.claim_ids, *members]))
-        sections.append(section.model_copy(update={"claim_ids": ids}))
-    return plan.model_copy(update={"claims": claims, "sections": sections})
+        ids = [i for i in dict.fromkeys([*section.claim_ids, *members]) if i in known]
+        shown = [i for i in section.figure_ids if i in figures]
+        if ids:
+            sections.append(section.model_copy(update={"claim_ids": ids, "figure_ids": shown}))
+    conflicts = [
+        c.model_copy(update={"resolution": allowed_resolution(c, known)})
+        if known.keys() >= set(c.claim_ids) else c
+        for c in plan.conflicts
+    ]
+    return plan.model_copy(update={"claims": claims, "sections": sections, "conflicts": conflicts})
 
 
 def pages_without_claims(plan, extraction):

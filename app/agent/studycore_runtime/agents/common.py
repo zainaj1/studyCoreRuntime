@@ -2,14 +2,16 @@
 
 import logging
 import os
+import random
 
 import boto3
-from strands import Agent
-from strands.hooks import BeforeModelCallEvent, HookProvider
+from strands import Agent, ModelRetryStrategy
+from strands.hooks import AfterModelCallEvent, BeforeModelCallEvent, HookProvider
 from strands.models import BedrockModel
 from strands.types.exceptions import (
     EventLoopException,
     MaxTokensReachedException,
+    ModelThrottledException,
     StructuredOutputException,
 )
 
@@ -24,16 +26,28 @@ class ModelCallBudgetExceeded(RuntimeError):
 
 
 class ModelCallLimit(HookProvider):
+    """Limit the calls that reach the model. Throttled calls have their own limit."""
+
     def __init__(self, limit=12):
         self.remaining = limit
 
     def register_hooks(self, registry):
         registry.add_callback(BeforeModelCallEvent, self.before_model)
+        registry.add_callback(AfterModelCallEvent, self.after_model)
 
     def before_model(self, event):
         self.remaining -= 1
         if self.remaining < 0:
             raise ModelCallBudgetExceeded("Model call budget exceeded")
+
+    def after_model(self, event):
+        if isinstance(event.exception, ModelThrottledException):
+            self.remaining += 1
+
+
+def retry_strategy():
+    """Wait out a per-minute quota for up to four minutes. A random start spreads calls out."""
+    return ModelRetryStrategy(max_attempts=8, initial_delay=random.randint(4, 8), max_delay=60)
 
 
 MODEL_DEFAULTS = {
@@ -41,7 +55,7 @@ MODEL_DEFAULTS = {
     "plan": ("us.anthropic.claude-sonnet-4-6", 16384),
     "research": ("us.anthropic.claude-haiku-4-5-20251001-v1:0", 4096),
     "write": ("us.anthropic.claude-sonnet-4-6", 8192),
-    "verify": ("us.anthropic.claude-haiku-4-5-20251001-v1:0", 4096),
+    "verify": ("us.anthropic.claude-sonnet-4-6", 4096),
 }
 
 
@@ -74,6 +88,7 @@ def create_agent(max_model_calls=12, *, role, **kwargs):
             max_tokens=max_tokens,
         ),
         callback_handler=None,
+        retry_strategy=retry_strategy(),
         hooks=[ModelCallLimit(max_model_calls), ModelUsageLog(role, model_id)],
         **kwargs,
     )

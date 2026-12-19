@@ -60,7 +60,7 @@ class Callout(Part):
     variant: Literal["tip", "memory", "side_note", "warning", "check_with_prof"]
     text: Line
     claims: Claims = Field(default_factory=list)
-    title: Text(40) | None = None
+    title: Text(60) | None = None
 
 
 class CalloutRow(Part):
@@ -75,6 +75,8 @@ class TableRow(Part):
 
 
 class ComparisonTable(Part):
+    """`columns` names the cells only. The row labels have no column heading."""
+
     type: Literal["comparison_table"]
     columns: list[Text(40)] = Field(min_length=2, max_length=4)
     rows: list[TableRow] = Field(min_length=1, max_length=8)
@@ -149,12 +151,19 @@ class QuizItem(Part):
     claims: Claims
 
 
+class Closing(Part):
+    """Opening or closing text: up to about three sentences."""
+
+    text: Text(600)
+    claims: Claims
+
+
 class Overview(Part):
     """What the writer returns once every section is finished."""
 
     subtitle: Text(90)
-    tldr: CitedText
-    summary: CitedText
+    tldr: Closing
+    summary: Closing
     self_quiz: list[QuizItem] = Field(min_length=2, max_length=6)
 
 

@@ -47,7 +47,7 @@ Each model call logs one `model_usage` line (stage, job, tokens, latency; no con
 
 | Role | Default |
 | --- | --- |
-| `INTAKE`, `PLAN`, `WRITE` | Claude Sonnet 4.6 |
-| `RESEARCH`, `VERIFY` | Claude Haiku 4.5 |
+| `INTAKE`, `PLAN`, `WRITE`, `VERIFY` | Claude Sonnet 4.6 |
+| `RESEARCH` | Claude Haiku 4.5 |
 
 Set `BEDROCK_<ROLE>_MODEL_ID` to change one role, or `BEDROCK_MODEL_ID` to change all the others. Set them before deploying. The former role names `VISION`, `COMPOSITION` and `REVIEW` still work. `ORCHESTRATOR` and `DIAGRAM` are ignored with a warning.

@@ -32,9 +32,9 @@ def check_roles(items):
 
 class FlowStep(Part):
     label: Label(40)
-    sublabel: Label(40) | None = None
+    sublabel: Label(70) | None = None
     role: Role = "main"
-    arrow: Label(20) | None = Field(default=None, description="Text on the arrow to the next step")
+    arrow: Label(30) | None = Field(default=None, description="Text on the arrow to the next step")
 
 
 class ProcessFlow(Part):

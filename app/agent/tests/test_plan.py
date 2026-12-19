@@ -56,6 +56,16 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(fixed.claims[1].source_kind, "notes")
         self.assertEqual(fixed.sections[0].claim_ids, ["c1", "c2"])
 
+    def test_code_settles_slips_that_have_one_answer(self):
+        plan = lesson()
+        plan.sections[0].claim_ids += ["c7"]
+        plan.sections[0].figure_ids = ["S1.4"]
+        plan.conflicts[0].resolution = "unresolved"
+        self.assertNotEqual(self.problems(plan), "")
+        fixed = normalize_plan(plan, extraction())
+        self.assertEqual(self.problems(fixed), "")
+        self.assertEqual(fixed.conflicts[0].resolution, "slides_win")
+
     def test_bad_references_are_reported(self):
         plan = lesson()
         plan.claims[1].id = "c1"
