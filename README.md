@@ -1,14 +1,16 @@
 # StudyCore Runtime
 
-Strands agents on Amazon Bedrock AgentCore. Given `{userId, jobId}`, they turn a job's uploads into a study-guide PDF.
+A pipeline on Amazon Bedrock AgentCore that calls Strands agents. Given `{userId, jobId}`, it turns a job's uploads into a study-guide PDF.
 
 To run or deploy the whole project, use the [root README](../README.md).
 
 ## How a job runs
 
+Plain Python in `pipeline.py` runs the stages in order:
+
 1. **Intake** reads every TXT, image and PDF.
-2. **Compose** writes the guide, using web search and diagrams where useful.
-3. **Review** approves it or returns issues. After three rejected drafts, the job fails.
+2. **Write** drafts the guide, using web search and diagrams where useful.
+3. **Verify** approves it or returns issues to fix. After three drafts without approval, the job fails.
 4. **Render** creates the PDF and checks that it exists.
 
 Progress is written to the job's `status.json`: `STARTING`, `PROCESSING`, then `COMPLETED` or `FAILED`. A crashed job is not resumed; start a new one.
@@ -39,7 +41,7 @@ Diagram models must stay in step with `studyCoreTools/shared/diagrams.py`.
 
 | Role | Default |
 | --- | --- |
-| Orchestrator, review | Claude Haiku 4.5 |
-| Vision, composition, diagrams | Claude Sonnet 4.6 |
+| `VERIFY` | Claude Haiku 4.5 |
+| `INTAKE`, `WRITE`, `DIAGRAM` | Claude Sonnet 4.6 |
 
-Set `BEDROCK_<ROLE>_MODEL_ID` to change one role, or `BEDROCK_MODEL_ID` to change all the others. Set them before deploying.
+Set `BEDROCK_<ROLE>_MODEL_ID` to change one role, or `BEDROCK_MODEL_ID` to change all the others. Set them before deploying. The former role names `VISION`, `COMPOSITION` and `REVIEW` still work.

@@ -37,10 +37,8 @@ class UsageTests(unittest.TestCase):
 
     def test_replay_covers_every_stage_and_revision_costs_more(self):
         first, revised = (measure.summarize(measure.replay(n)) for n in (0, 1))
-        self.assertEqual(
-            set(first), {"orchestrator", "vision", "composition", "diagram", "review", "TOTAL"}
-        )
-        self.assertEqual(first["vision"]["calls"], 5)
+        self.assertEqual(set(first), {"intake", "write", "diagram", "verify", "TOTAL"})
+        self.assertEqual(first["intake"]["calls"], 5)
         self.assertGreater(revised["TOTAL"]["input_tokens"], first["TOTAL"]["input_tokens"])
 
     def test_usage_is_read_from_plain_and_wrapped_log_lines(self):

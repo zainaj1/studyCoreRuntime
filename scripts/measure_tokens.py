@@ -124,9 +124,8 @@ GUIDE = {
 def replies(rejections):
     """Scripted turns per role. A dict is a tool call; a string ends the agent's turn."""
     reviews = [False] * rejections + [True]
-    compose, orchestrate = [], [("intake_sources", {})]
+    compose = []
     for index in range(len(reviews)):
-        orchestrate += [("compose_guide", {}), ("review_guide", {})]
         if index == 0:
             compose += [
                 ("research_web", {"query": "thylakoid membrane function"}),
@@ -135,11 +134,10 @@ def replies(rejections):
             ]
         compose += [("save_guide", {"content": GUIDE}), "The guide is saved."]
     return {
-        "orchestrator": [*orchestrate, ("render_document", {}), "The study guide is ready."],
-        "vision": [("ExtractedContent", EXTRACTION)] * 5,
-        "composition": compose,
+        "intake": [("ExtractedContent", EXTRACTION)] * 5,
+        "write": compose,
         "diagram": [("Diagram", DIAGRAM)],
-        "review": [
+        "verify": [
             ("Review", {"approved": ok, "issues": [] if ok else [prose(60), prose(60, 1)]})
             for ok in reviews
         ],
@@ -231,8 +229,7 @@ class ReplayGateway:
 
 
 def replay(rejections):
-    from studycore_runtime import telemetry
-    from studycore_runtime.agents import orchestrator
+    from studycore_runtime import pipeline, telemetry
     from studycore_runtime.services.job_status import JobContext
 
     records = []
@@ -250,10 +247,10 @@ def replay(rejections):
         patch("studycore_runtime.agents.common.boto3.Session"),
         patch("studycore_runtime.agents.common.BedrockModel", scripted_model(script)),
         patch("studycore_runtime.services.job_intake.download_source", return_value=slide_pdf()),
-        patch.object(orchestrator, "create_gateway_client"),
-        patch.object(orchestrator, "JobGateway", ReplayGateway),
+        patch.object(pipeline, "create_gateway_client"),
+        patch.object(pipeline, "JobGateway", ReplayGateway),
     ):
-        orchestrator.run_job(job)
+        pipeline.run_job(job)
     unused = {role: len(turns) for role, turns in script.items() if turns}
     if unused:
         raise RuntimeError(f"The pipeline skipped scripted turns: {unused}")

@@ -5,7 +5,7 @@ import threading
 
 from bedrock_agentcore.runtime import BedrockAgentCoreApp
 
-from studycore_runtime.agents.orchestrator import run_job
+from studycore_runtime.pipeline import run_job
 from studycore_runtime.services.job_status import JobContext, JobStatusStore
 
 app = BedrockAgentCoreApp()

@@ -3,7 +3,13 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-from studycore_runtime.agents.common import MODEL_DEFAULTS, create_agent
+from studycore_runtime.agents.common import (
+    MODEL_DEFAULTS,
+    create_agent,
+    model_id_for,
+    warn_about_retired_settings,
+)
+from studycore_runtime.agents.common import logger as common_logger
 from studycore_runtime.agents.composition_agent import compose_notes
 from studycore_runtime.agents.diagram_agent import DiagramBuilder
 from studycore_runtime.models.diagrams import Diagram
@@ -119,8 +125,20 @@ class ResearchTests(unittest.TestCase):
             ):
                 create_agent(role="diagram")
                 self.assertEqual(model.call_args.kwargs["model_id"], "diagram")
-                create_agent(role="review")
+                create_agent(role="verify")
                 self.assertEqual(model.call_args.kwargs["model_id"], "legacy")
+
+    def test_former_role_settings_still_apply(self):
+        old = {"BEDROCK_VISION_MODEL_ID": "old", "BEDROCK_MODEL_ID": "all"}
+        with patch.dict(os.environ, old, clear=True):
+            self.assertEqual(model_id_for("intake"), "old")
+            self.assertEqual(model_id_for("write"), "all")
+            os.environ["BEDROCK_INTAKE_MODEL_ID"] = "new"
+            self.assertEqual(model_id_for("intake"), "new")
+        retired = {"BEDROCK_ORCHESTRATOR_MODEL_ID": "old"}
+        with patch.dict(os.environ, retired, clear=True), self.assertLogs(common_logger) as logs:
+            warn_about_retired_settings()
+        self.assertIn("BEDROCK_ORCHESTRATOR_MODEL_ID", logs.output[0])
 
     def test_diagram_specialist_is_bounded_and_cached(self):
         diagram = Diagram(
