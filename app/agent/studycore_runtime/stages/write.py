@@ -124,6 +124,7 @@ class Brief:
     goal: str
     claims: dict[str, str]
     said_by: dict[str, list[str]] = field(default_factory=dict)
+    borrowed: set[str] = field(default_factory=set)  # Claims another section has to teach.
     conflicts: list[dict] = field(default_factory=list)
     open_questions: list[str] = field(default_factory=list)
     suggested_visuals: list[str] = field(default_factory=list)
@@ -163,6 +164,7 @@ def make_briefs(research, extraction, photos) -> list[Brief]:
             goal=section.goal,
             claims={i: texts[i] for i in section.claim_ids if i not in losing},
             said_by=said_by(plan, section.claim_ids),
+            borrowed={i for i in section.claim_ids if homes[i] != section.id},
             conflicts=[
                 {"description": conflict.description,
                  "claims": {i: texts[i] for i in conflict.claim_ids},

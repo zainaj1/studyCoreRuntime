@@ -261,8 +261,10 @@ def restore_claims(section, brief):
     # A repair can cut a fact from a text that still cites it, so look for its words as well.
     lost = {
         claim: text for claim, text in brief.claims.items()
-        if claim not in told
-        or len(content_words(text) & told[claim]) <= MIN_TOLD_SHARE * len(content_words(text))
+        if claim not in brief.borrowed and (
+            claim not in told
+            or len(content_words(text) & told[claim]) <= MIN_TOLD_SHARE * len(content_words(text))
+        )
     }
     if not lost:
         return section
