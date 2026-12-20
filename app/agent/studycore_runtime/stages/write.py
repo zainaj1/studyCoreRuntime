@@ -16,6 +16,7 @@ from studycore_runtime.notes.grammar import describe
 from studycore_runtime.notes.guide import Block, Overview, QuizItem, SectionContent
 from studycore_runtime.notes.visuals.catalog import ILLUSTRATION_PARTS, Icon
 from studycore_runtime.stages.checks import (
+    after_opening,
     check_section,
     finish,
     items_of,
@@ -131,6 +132,7 @@ class Brief:
     figures: list[dict] = field(default_factory=list)
     slide_figure: str | None = None
     photo: str = ""
+    photo_claims: list[str] = field(default_factory=list)  # What its page says here.
 
 
 SPEAKERS = {"S": "the slides", "N": "your notes", "D": "the documents", "W": "the web"}
@@ -144,6 +146,13 @@ def said_by(plan, ids):
             for letter in dict.fromkeys(key[0] for key in claim.sources):
                 lists.setdefault(SPEAKERS[letter], []).append(claim.id)
     return lists
+
+
+def claims_beside(photo, plan, section, losing):
+    """The section's claims from the page that the photo is on."""
+    page = photo.split(".")[0]
+    return [c.id for c in plan.claims
+            if page in c.sources and c.id in section.claim_ids and c.id not in losing][:3]
 
 
 def make_briefs(research, extraction, photos) -> list[Brief]:
@@ -183,6 +192,7 @@ def make_briefs(research, extraction, photos) -> list[Brief]:
             ],
             slide_figure=photo,
             photo=figures[photo][1].description if photo else "",
+            photo_claims=claims_beside(photo, plan, section, losing) if photo else [],
         ))
     return briefs
 
@@ -287,6 +297,8 @@ def parse(reply, brief):
             logger.warning("visual_dropped section=%s kind=%s", brief.id, block["spec"]["kind"])
             continue
         blocks.append(block)
+    if len(blocks) > 1 and blocks[0]["type"] == "slide_figure":
+        blocks.insert(after_opening(blocks[1:]), blocks.pop(0))
     section = {"icon": reply.icon, "summary": lift_claims(reply.summary, known).strip(),
                "cue_questions": [q.strip() for q in reply.cue_questions if q.strip()][:3],
                "blocks": blocks}

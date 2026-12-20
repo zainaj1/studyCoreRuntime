@@ -199,6 +199,11 @@ def figure_problems(section, brief):
             yield Problem(name, "must follow the text that introduces it")
 
 
+def after_opening(blocks):
+    """Where a photo may go: behind the first block that has text of its own."""
+    return next((n for n, block in enumerate(blocks, 1) if block["type"] != "subheading"), len(blocks))
+
+
 def missing_notes(section, brief):
     """(problem, ready-made callout) for each conflict or open question that is not shown."""
     notes = [c for c in callouts_in(section) if c["variant"] == "check_with_prof"]

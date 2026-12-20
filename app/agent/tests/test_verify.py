@@ -13,6 +13,7 @@ from studycore_runtime.stages.verify import (
     Verdict,
     corrected_section,
     restore_claims,
+    restore_photo,
     verified_overview,
     verified_section,
 )
@@ -209,6 +210,43 @@ class RestoreTests(SectionCase):
     def test_a_losing_claim_is_not_restored(self):
         conflict = {"description": "d", "claims": {"c2": "A", "c9": "Wrong side"}, "outcome": "slides_win"}
         self.assertNotIn("Wrong side", json.dumps(restore_claims(GOOD, brief(conflicts=[conflict]))))
+
+
+class PhotoTests(unittest.TestCase):
+    """An accepted photo always reaches the guide."""
+
+    CONFLICT = {"description": "Colour", "claims": {"c3": "a", "c4": "b"}, "outcome": "slides_win"}
+
+    def restored(self, content=WRITTEN, **changes):
+        values = {"slide_figure": "S1.2", "photo": "Stained cells. " + "Detail " * 60,
+                  "photo_claims": ["c1"], **changes}
+        return restore_photo(copy.deepcopy(content), brief(**values))["blocks"]
+
+    def test_photo_that_was_left_out_returns_behind_the_first_text(self):
+        blocks = self.restored()
+        self.assertEqual([b["type"] for b in blocks], ["bullets", "slide_figure", "visual"])
+        self.assertEqual((blocks[1]["figure_id"], blocks[1]["caption"], blocks[1]["claims"]),
+                         ("S1.2", "Stained cells.", ["c1"]))
+
+    def test_nothing_is_added_twice_or_without_an_accepted_photo(self):
+        once = {**WRITTEN, "blocks": self.restored()}
+        self.assertEqual(self.restored(once), once["blocks"])
+        self.assertEqual(self.restored(slide_figure=None), WRITTEN["blocks"])
+
+    def test_disputed_or_endless_descriptions_are_not_repeated(self):
+        for changes in ({"conflicts": [self.CONFLICT]}, {"photo": "word " * 100}, {"photo": ""}):
+            with self.subTest(changes):
+                self.assertEqual(self.restored(**changes)[1]["caption"], "From your materials: Photosynthesis")
+
+    def test_photo_without_a_source_claim_is_reported(self):
+        with self.assertLogs(verify.logger, "ERROR"):
+            self.assertEqual(self.restored(photo_claims=[]), WRITTEN["blocks"])
+
+    def test_verified_section_shows_the_photo(self):
+        with patch.object(verify, "structured_call", return_value=verdict()):
+            result = verified_section(
+                brief(slide_figure="S1.2", photo="Cells", photo_claims=["c1"]), "Scope", [], WRITTEN)
+        self.assertIn("slide_figure", [b["type"] for b in result["blocks"]])
 
 
 class OverviewTests(unittest.TestCase):

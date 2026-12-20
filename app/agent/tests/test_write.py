@@ -116,6 +116,15 @@ class CheckTests(unittest.TestCase):
         ):
             self.assertEqual(len(self.problems(content, slide_figure=allowed)), 1)
 
+    def test_a_photo_written_first_moves_behind_the_first_text(self):
+        photo = {"type": "slide_figure", "figure_id": "S1.1", "caption": "c", "alt": "a", "claims": ["c1"]}
+        heading = {"type": "subheading", "text": "Start"}
+        reply = SectionReply.model_validate(section(photo, heading, *GOOD["blocks"]))
+        content, problems = write.parse(reply, brief(slide_figure="S1.1"))
+        self.assertEqual(problems, [])
+        self.assertEqual([b["type"] for b in content["blocks"]],
+                         ["subheading", "bullets", "slide_figure", "visual"])
+
     def test_finish_removes_bad_items_and_adds_missing_notes(self):
         conflict = {"description": "Slides say **stroma**; notes say thylakoid.",
                     "claims": {"c3": "a", "c4": "b"}, "outcome": "slides_win"}
@@ -237,6 +246,7 @@ class AssemblyTests(unittest.TestCase):
         self.assertEqual((second.conflicts, second.open_questions), ([], ["What is G3P?"]))
         self.assertEqual(first.slide_figure, "S1.2")
         self.assertEqual([f["kind"] for f in first.figures], ["diagram"])
+        self.assertEqual((first.photo_claims, second.photo_claims), (["c1", "c3"], []))
 
     def test_guide_lists_only_what_it_cites(self):
         photo = {"type": "slide_figure", "figure_id": "S1.2", "caption": "c", "alt": "a",

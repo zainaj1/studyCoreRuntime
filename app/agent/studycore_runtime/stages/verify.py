@@ -15,6 +15,7 @@ from studycore_runtime.stages.checks import (
     MARKUP,
     MAX_BLOCKS,
     MAX_TEXT,
+    after_opening,
     at,
     check_section,
     finish,
@@ -198,7 +199,8 @@ def replaced(section, path, content, known):
 
 def verified_section(brief, scope, titles, section) -> dict:
     """Return a section without open issues that still tells every planned fact."""
-    return restore_claims(corrected_section(brief, scope, titles, section), brief)
+    section = restore_claims(corrected_section(brief, scope, titles, section), brief)
+    return restore_photo(section, brief)
 
 
 def corrected_section(brief, scope, titles, section) -> dict:
@@ -288,6 +290,36 @@ def restore_claims(section, brief):
         )
         section = {**section, "blocks": [*section["blocks"], note][:MAX_BLOCKS + 1]}
     return section
+
+
+def restore_photo(section, brief):
+    """Show an accepted photo that the writer left out or lost with a wrong caption.
+
+    Its words are the reading of the source itself, so they need no second check.
+    """
+    if not brief.slide_figure or any(b["type"] == "slide_figure" for b in section["blocks"]):
+        return section
+    plain = f"From your materials: {brief.title}"
+    # The photo's page may be on the losing side of a conflict, so its words are not repeated then.
+    seen = "" if brief.conflicts else " ".join(MARKUP.sub("", brief.photo).replace("**", "").split())
+    caption, alt = shorten(seen, 120), shorten(seen, 240)
+    photo = {
+        "type": "slide_figure", "figure_id": brief.slide_figure, "claims": brief.photo_claims,
+        "caption": caption if 0 < len(caption) <= 120 else plain,
+        "alt": alt if 0 < len(alt) <= 240 else plain,
+    }
+    blocks = list(section["blocks"])
+    blocks.insert(after_opening(blocks), photo)
+    restored = {**section, "blocks": blocks}
+    try:
+        restored = SectionContent.model_validate(restored).model_dump(exclude_none=True)
+    except ValidationError:
+        restored = None
+    if restored is None or any(p.item for p in check_section(restored, brief)):
+        logger.error("photo_left_out section=%s figure=%s", brief.id, brief.slide_figure)
+        return section
+    logger.info("photo_restored section=%s figure=%s", brief.id, brief.slide_figure)
+    return restored
 
 
 def plain_section(brief):
