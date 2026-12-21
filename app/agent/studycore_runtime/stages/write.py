@@ -39,7 +39,8 @@ Facts
 - The usual mistakes, all of which get rejected: a "because" or mechanism the claim does not give,
   an invented example, a use or benefit, a stronger word such as always or only, and a table cell
   or drawing label filled in from your own knowledge. If the claims cannot fill every cell of a
-  table or every label of a drawing, use a smaller one or plain bullets.
+  table or every label of a drawing, use a smaller one or plain bullets. A cell is never just
+  "—", "n/a", ✓ or ✗.
 - Few claims make a short section, and that is right. Do not say the same thing in several blocks;
   add takeaways only when the section has more than 6 claims.
 - Put the IDs of the claims behind each item in its claims list. Use every claim that matters;

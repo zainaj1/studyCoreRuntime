@@ -191,8 +191,45 @@ class RestoreTests(SectionCase):
         with self.assertLogs(verify.logger, "ERROR"):
             result = restore_claims(full, brief())
         self.assertEqual(len(result["blocks"]), 20)
-        self.assertIn("could not be shown", result["blocks"][-1]["text"])
+        self.assertIn("Not shown in this section", result["blocks"][-1]["text"])
         SectionContent.model_validate(result)
+
+    def test_a_long_fact_returns_word_for_word_over_several_lines(self):
+        long = ("High implementation cost covers software, customization, data migration, training and "
+                "ongoing maintenance, which is especially hard for small businesses, although some "
+                "companies find that the long term benefits from investing in this outweigh the initial "
+                "costs of putting the system in place")
+        result = restore_claims(copy.deepcopy(WRITTEN), brief(claims={**brief().claims, "c7": long}))
+        heading, facts = result["blocks"][-2:]
+        self.assertEqual(heading["text"], "Also covered")
+        lines = [item for item in facts["items"] if item["claims"] == ["c7"]]
+        self.assertGreater(len(lines), 1)
+        self.assertEqual([item["level"] for item in lines], [1] + [2] * (len(lines) - 1))
+        self.assertEqual(" ".join(item["text"] for item in lines), long)
+        self.assertIn(["w1"], [item["claims"] for item in facts["items"]])
+        SectionContent.model_validate(result)
+
+    def test_a_fact_that_cannot_be_shown_is_named_and_keeps_no_other_out(self):
+        bad = "Water moves `in` here"
+        with self.assertLogs(verify.logger, "ERROR"):
+            result = restore_claims(copy.deepcopy(WRITTEN), brief(claims={**brief().claims, "c7": bad}))
+        self.assertIn(["w1"], [item["claims"] for item in result["blocks"][-2]["items"]])
+        self.assertEqual(result["blocks"][-1]["text"],
+                         "Not shown in this section, from your materials: Water moves in here")
+
+    def test_a_fact_already_taught_in_other_words_is_not_repeated(self):
+        modules = "The five key modules are finance, human resources, supply chain and manufacturing"
+        rows = [{"label": label, "cells": ["tools", "uses"], "claims": ["c1"]}
+                for label in ("Finance", "Human resources", "Supply chain", "Manufacturing")]
+        table = {"type": "comparison_table", "columns": ["Tools", "Uses"], "rows": rows}
+        heading = {"type": "subheading", "text": "The five key modules"}
+        content = section(heading, table, bullets(*[("fact", text, [i]) for i, text in brief().claims.items()]))
+        content = SectionContent.model_validate(content).model_dump(exclude_none=True)
+        result = restore_claims(content, brief(claims={**brief().claims, "c7": modules}))
+        self.assertIs(result, content)
+        unrelated = "Odoo is an open source system that manages sales, inventory and accounting"
+        result = restore_claims(content, brief(claims={**brief().claims, "c7": unrelated}))
+        self.assertEqual(result["blocks"][-1]["items"][0]["text"], unrelated)
 
     def test_a_citation_left_behind_by_a_repair_does_not_count_as_telling(self):
         cut = bullets(("fact", "A reaction takes time", ["c2"]),

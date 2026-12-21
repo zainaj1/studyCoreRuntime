@@ -24,7 +24,7 @@ from studycore_runtime.stages.checks import (
     plain_summary,
     remove_items,
 )
-from studycore_runtime.stages.text import content_words, shorten
+from studycore_runtime.stages.text import content_words, pieces, shorten
 from studycore_runtime.stages.write import (
     lift_claims,
     overview_items,
@@ -39,6 +39,7 @@ REWRITES = 2
 VERDICT_ATTEMPTS = 2
 MAX_FACTUAL_SHARE = 1 / 3
 MIN_TOLD_SHARE = 1 / 2  # Of a fact's words, in the texts that cite it.
+SAID_SHARE = 4 / 5  # Of a fact's words, anywhere in the section: it is taught, cited or not.
 MAX_REPAIRED_SHARE = 1 / 2  # With more wrong than this, a new section costs less.
 
 PROMPT = """Check a student's study-guide section against the only facts it may state.
@@ -243,13 +244,25 @@ def without_issues(section, brief, issues):
     return finish(section, brief)
 
 
+def claim_items(claim, text):
+    """One planned claim as bullets, word for word: a long one continues on indented lines."""
+    if MARKUP.search(text) or text.count("**") % 2:
+        return []
+    return [{"kind": "fact", "text": part, "claims": [claim], "level": 1 if n == 0 else 2}
+            for n, part in enumerate(pieces(text, MAX_TEXT))]
+
+
 def claim_bullets(claims):
     """Planned claims, word for word. They come from the sources, so they need no second check."""
-    bullets = [
-        {"kind": "fact", "text": shorten(text, MAX_TEXT), "claims": [claim]}
-        for claim, text in claims.items() if not MARKUP.search(text) and "**" not in text
-    ]
-    return [{"type": "bullets", "items": bullets[n : n + 10]} for n in range(0, len(bullets), 10)]
+    bullets, size = [[]], 0
+    for claim, text in claims.items():
+        items = claim_items(claim, text)
+        if items and size + len(items) > 10:  # A claim's lines stay in one list.
+            bullets.append([])
+            size = 0
+        bullets[-1] += items
+        size += len(items)
+    return [{"type": "bullets", "items": items} for items in bullets if items]
 
 
 def restore_claims(section, brief):
@@ -268,26 +281,44 @@ def restore_claims(section, brief):
             or len(content_words(text) & told[claim]) <= MIN_TOLD_SHARE * len(content_words(text))
         )
     }
+    # A fact taught in other words, such as a table's row labels, is not repeated under "Also covered".
+    taught = set().union(*(
+        content_words(item.text) for item in items_of(section)
+        if item.path[0] == "blocks" and at(section, item.path[:2]).get("variant") != "check_with_prof"
+    ))
+    lost = {
+        claim: text for claim, text in lost.items()
+        if len(words := content_words(text)) < 4 or len(words & taught) < SAID_SHARE * len(words)
+    }
     if not lost:
         return section
-    blocks = claim_bullets(lost)
+    # Each claim is tried on its own, so one that cannot be shown keeps no other from the page.
+    fits = {
+        claim: text for claim, text in lost.items()
+        if (items := claim_items(claim, text)) and not any(
+            p.item for p in check_section({**section, "blocks": [{"type": "bullets", "items": items}]}, brief)
+        )
+    }
+    blocks = claim_bullets(fits)
     for n in range(len(blocks), 0, -1):
         added = [{"type": "subheading", "text": "Also covered"}, *blocks[:n]]
-        restored = {**section, "blocks": section["blocks"] + added}
         try:
-            restored = SectionContent.model_validate(restored).model_dump(exclude_none=True)
+            restored = SectionContent.model_validate(
+                {**section, "blocks": section["blocks"] + added}
+            ).model_dump(exclude_none=True)
         except ValidationError:
             continue
-        if not any(p.item for p in check_section({**section, "blocks": added}, brief)):
-            shown = {i for block in blocks[:n] for item in block["items"] for i in item["claims"]}
-            logger.info("claims_restored section=%s claims=%s", brief.id, ",".join(sorted(shown)))
-            section, lost = restored, {i: lost[i] for i in lost if i not in shown}
-            break
+        shown = {i for block in blocks[:n] for item in block["items"] for i in item["claims"]}
+        logger.info("claims_restored section=%s claims=%s", brief.id, ",".join(sorted(shown)))
+        section, lost = restored, {i: lost[i] for i in lost if i not in shown}
+        break
     if lost:
         logger.error("claims_left_out section=%s claims=%s", brief.id, ",".join(lost))
-        note = note_block(
-            f"Part of {brief.title} could not be shown here. Check your own materials for it.", []
-        )
+        named = "; ".join(MARKUP.sub("", text).replace("**", "") for text in lost.values())
+        note = note_block(f"Not shown in this section, from your materials: {named}", [])
+        if len(note["text"]) >= 400:
+            note = note_block(f"{len(lost)} facts from your materials about {brief.title} could not be "
+                              "shown here. Check your own materials for them.", [])
         section = {**section, "blocks": [*section["blocks"], note][:MAX_BLOCKS + 1]}
     return section
 

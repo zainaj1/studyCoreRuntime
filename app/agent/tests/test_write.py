@@ -95,6 +95,12 @@ class CheckTests(unittest.TestCase):
             self.assertEqual([i for i, _ in self.problems(section(bad))], ["b1"])
         self.assertEqual(checks.numbers_in("from −890 to 2,803.5"), {-890, 2803.5})
 
+    def test_table_cells_need_content(self):
+        rows = [{"label": "Rebuild per client", "cells": ["Does not scale", cell], "claims": ["c1"]}
+                for cell in ("—", "n/a", "✓ Correct approach", "Slow", "x")]
+        table = {"type": "comparison_table", "columns": ["Approach", "Problem"], "rows": rows}
+        self.assertEqual([i for i, _ in self.problems(section(table))], ["b1.1", "b1.2", "b1.3", "b1.5"])
+
     def test_style_limits(self):
         many = [{"type": "callout", "variant": "tip", "text": f"Tip {n}"} for n in range(4)]
         for content, expected in (

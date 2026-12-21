@@ -21,6 +21,9 @@ CHARTS = {"bar_chart", "line_chart"}
 # Reading aids state no lesson facts, and an open question has nothing to cite.
 UNCITED_CALLOUTS = {"tip", "memory", "check_with_prof"}
 MARKUP = re.compile(r"</?[a-zA-Z][^>]*>|`|^#{1,6} |\[[^\]]+\]\(|\$\$|\\[a-zA-Z]+\{|__\w", re.MULTILINE)
+# A cell that only marks a gap or gives a verdict teaches nothing: fill it from the claims or leave
+# the row out.
+EMPTY_CELL = re.compile(r"^\s*(?:[-—–?]+|n/?a|none|tbd|[✓✔✗✘xX](?:\s.*)?)\s*$", re.IGNORECASE)
 NUMBER = re.compile(r"[-−]?\d[\d,]*(?:\.\d+)?")
 SPEC = TypeAdapter(VisualSpec)
 
@@ -161,6 +164,10 @@ def check_section(section, brief) -> list[Problem]:
         problems += style_problems(item, block)
         if block.get("type") == "visual" and (reason := visual_problem(block, brief.claims)):
             problems.append(Problem(item.id, reason))
+        is_row = item.path[0] == "blocks" and len(item.path) == 4 and item.path[2] == "rows"
+        if is_row and any(EMPTY_CELL.match(cell) for cell in block["cells"]):
+            problems.append(Problem(item.id, "has a cell without content; fill every cell from "
+                                    "the claims, or show this row as bullets"))
     problems += figure_problems(section, brief)
     counted = [c for c in callouts_in(section) if c["variant"] != "check_with_prof"]
     if len(counted) > MAX_CALLOUTS:

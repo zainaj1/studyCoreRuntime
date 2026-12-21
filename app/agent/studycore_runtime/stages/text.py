@@ -19,6 +19,20 @@ def shorten(text, limit):
     return text[: ends[-1]] if ends else text
 
 
+def pieces(text, limit):
+    """Split text, word for word, at the last clause break that fits: "; ", ", " or " — "."""
+    text = text.strip()
+    if len(text) <= limit:
+        return [text]
+    window = text[: limit + 1]
+    cut = max((window.rfind(mark) + len(mark.rstrip()) for mark in ("; ", ", ", " — ")), default=-1)
+    if cut <= limit // 3:
+        cut = window.rfind(" ")
+    if cut <= 0:
+        cut = limit
+    return [text[:cut].strip(), *pieces(text[cut:].strip(" ;,—"), limit)]
+
+
 def content_words(text):
     """The words that carry meaning, cut short so that plurals and verb forms still match."""
     plain = unicodedata.normalize("NFKC", text).replace("**", "").lower()
